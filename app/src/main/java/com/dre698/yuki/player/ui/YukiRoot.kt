@@ -6,8 +6,7 @@ import androidx.compose.runtime.withFrameNanos
 import com.dre698.yuki.player.ui.screens.LyricsMorph
 import com.dre698.yuki.player.ui.screens.MORPH_EASING
 import com.dre698.yuki.player.ui.screens.MORPH_MS
-import com.dre698.yuki.player.ui.screens.SHEET_EASING
-import com.dre698.yuki.player.ui.screens.SHEET_MS
+import com.dre698.yuki.player.ui.screens.HANDOFF_EPS
 import com.dre698.yuki.player.ui.screens.smooth
 import com.dre698.yuki.player.ui.screens.MorphSpots
 import androidx.compose.foundation.layout.size
@@ -323,6 +322,11 @@ private fun MainContent() {
     val sheetVisible by remember { derivedStateOf { expansion.value > 0.001f } }
     // The full player is composed a couple of frames before it opens, so the first frames of the morph are not spent building it.
     var warm by remember { mutableStateOf(false) }
+    // Stays true from the tap (or the start of a drag) until the close has fully landed, so it does not flip at the moment the mini card and the
+    // full player swap. Reading `sheetVisible` in composition made the whole root recompose in that very frame (the mini card's marquees were
+    // rebuilt, the back-blocking local changed under every screen, ...), and the late frame showed up as a snap right at the end of the close.
+    // The swap itself is now only graphicsLayer work, like the lyrics page's. [sheetVisible] stays for draw-time and non-composition checks.
+    val playerActive by remember { derivedStateOf { warm || sheetVisible } }
     // [gesture] is true when the player is let go after a drag: then a spring carries on at the finger's speed. Taps, the back gesture and buttons use the same slow-start tween as the lyrics page (a spring is at its fastest in the first frames, which made every piece snap off).
     fun setExpanded(target: Boolean, velocity: Float = 0f, gesture: Boolean = false) {
         expanded = target
@@ -338,7 +342,7 @@ private fun MainContent() {
             } else {
                 // A shorter way (picked up half way) takes proportionally less time.
                 val left = kotlin.math.abs(end - expansion.value).coerceIn(0.4f, 1f)
-                expansion.animateTo(end, tween((SHEET_MS * left).toInt(), easing = SHEET_EASING))
+                expansion.animateTo(end, tween((MORPH_MS * left).toInt(), easing = MORPH_EASING))
             }
             if (!target) warm = false
         }
@@ -374,7 +378,7 @@ private fun MainContent() {
     LaunchedEffect(current?.id) { current?.let { ArtCache.load(artContext, it, 800) } }
     SideEffect { if (queue.heightPx <= 0f) queue.heightPx = containerH }
     LaunchedEffect(Unit) { snapshotFlow { expansion.value >= 0.999f }.collect { queue.armed = it } }
-    LaunchedEffect(sheetVisible) { if (!sheetVisible) queue.reset() }
+    LaunchedEffect(playerActive) { if (!playerActive) queue.reset() }
     val queueVisible by remember { derivedStateOf { queue.open > 0f } }
     // The lyrics page owns vertical drags, so pulling up there must not open the queue.
     var lyricsOpen by remember { mutableStateOf(false) }
@@ -512,7 +516,7 @@ private fun MainContent() {
     // inside them keeps the gesture while it is open.
     PredictiveSeekBack(
         state = pageState,
-        enabled = !sheetVisible && detail == null && tab != 0,
+        enabled = !playerActive && detail == null && tab != 0,
         from = tab to detail,
         to = 0 to detail,
         onDragging = { draggingBack = it },
@@ -520,7 +524,7 @@ private fun MainContent() {
     )
 
     Box(Modifier.fillMaxSize().onSizeChanged { containerH = it.height.toFloat().coerceAtLeast(1f) }) {
-        CompositionLocalProvider(LocalBackBlocked provides sheetVisible) {
+        CompositionLocalProvider(LocalBackBlocked provides playerActive) {
         rememberTransition(pageState, label = "menu").AnimatedContent(
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
             transitionSpec = {
@@ -701,7 +705,7 @@ private fun MainContent() {
                     compact = compactBars,
                     onArtBounds = { miniArt = it },
                     spots = spots,
-                    morphing = sheetVisible,
+                    morphing = playerActive,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)
@@ -709,7 +713,7 @@ private fun MainContent() {
                         .onGloballyPositioned { miniRect = it.boundsInRoot() }
                         // The full player takes over from the first frame: its title, artist, bar, buttons and cover are the mini player's own pieces moved, so the mini one must not show next to them.
                         // Switched, not faded: the full player already sits on it, solid and identical, so there is nothing to blend.
-                        .graphicsLayer { alpha = if (expansion.value > 0.001f) 0f else 1f }
+                        .graphicsLayer { alpha = if (expansion.value > HANDOFF_EPS) 0f else 1f }
                         .then(sheetDragModifier),
                 )
             }
@@ -730,7 +734,7 @@ private fun MainContent() {
                 .graphicsLayer { translationY = expansion.value * (navInset.toPx() + 100.dp.toPx()) },
         )
 
-        if ((sheetVisible || warm) && current != null) {
+        if (playerActive && current != null) {
             AlbumTheme(current) {
                 FullPlayer(
                     onCollapse = { setExpanded(false) },
@@ -770,7 +774,7 @@ private fun MainContent() {
                             val b0 = if (m.isEmpty) h else m.bottom
                             val miniCorner = (if (compactBars) 28.dp else 32.dp).toPx()
                             // At 0 it is only being warmed up: nothing is drawn and nothing takes touches.
-                            shape = if (f <= 0.001f) RevealShape(0f, 0f, 0f, 0f, 0f, 0f) else RevealShape(
+                            shape = if (f <= HANDOFF_EPS) RevealShape(0f, 0f, 0f, 0f, 0f, 0f) else RevealShape(
                                 mix(l0, 0f, f), mix(t0, 0f, f), mix(r0, w, f), mix(b0, h, f),
                                 top = (mix(miniCorner, 0f, f) + b * 32.dp.toPx()).coerceAtLeast(0f),
                                 bottom = b * 32.dp.toPx(),
@@ -785,7 +789,7 @@ private fun MainContent() {
             }
         }
         // The cover flies from the mini player to its place in the full player and back, instead of fading twice.
-        if (current != null && sheetVisible && !miniArt.isEmpty && !fullBox.isEmpty) {
+        if (current != null && playerActive && !miniArt.isEmpty && !fullBox.isEmpty) {
             val d = LocalDensity.current
             val artScale = if (playingNow) 1f else 0.94f
             val side = minOf(fullBox.width, fullBox.height) * artScale
@@ -822,7 +826,7 @@ private fun MainContent() {
                             shadowElevation = 16.dp.toPx() * f.coerceIn(0f, 1f) * (1f - q)
                             // At rest the carousel (q = 0) or the lyrics page's own cover (q = 1) is what shows.
                             // Near the mini player it is solid and sits on the mini cover's own spot, so the swap with the mini player's cover is invisible.
-                            alpha = if (f >= 0.999f && (q <= 0.001f || q >= 0.999f)) 0f else 1f
+                            alpha = if (f <= HANDOFF_EPS || (f >= 0.999f && (q <= 0.001f || q >= 0.999f))) 0f else 1f
                         },
                     RectangleShape,
                     px = 800,
@@ -905,13 +909,13 @@ private fun MainContent() {
 
     PredictiveSeekBack(
         state = pageState,
-        enabled = !sheetVisible && detail != null,
+        enabled = !playerActive && detail != null,
         from = tab to detail,
         to = tab to detail.parent,
         onDragging = { draggingBack = it },
         onBack = { detail = detail.parent },
     )
-    PredictiveBackHandler(enabled = sheetVisible && !queueVisible) { progress ->
+    PredictiveBackHandler(enabled = playerActive && !queueVisible) { progress ->
         try {
             progress.collect { backAnim.snapTo(it.progress) }
             setExpanded(false)

@@ -336,7 +336,7 @@ fun FullPlayer(
     val scope = rememberCoroutineScope()
     // Derived, so these only recompose when they flip, not on every frame of the morph.
     val settled by remember { derivedStateOf { expansion() >= 0.999f } }
-    val inFlight by remember { derivedStateOf { val f = expansion(); f > 0.001f && f < 0.999f } }
+    val inFlight by remember { derivedStateOf { val f = expansion(); f > HANDOFF_EPS && f < 0.999f } }
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showLyrics) { onLyricsOpenChange(showLyrics) }

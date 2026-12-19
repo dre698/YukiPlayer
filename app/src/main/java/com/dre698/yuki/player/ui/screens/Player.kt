@@ -841,7 +841,8 @@ private fun NowPlayingPill(
             // Starts as the round collapse button (same colour, same place) and grows sideways and down into the pill.
             .drawBehind {
                 val p = progress().coerceIn(0f, 1f)
-                val t = smooth(p)
+                // Linear in p, like the cover and the texts (morphFromMini): an extra smooth() here made the plate finish before them.
+                val t = p
                 val from = ls.mini[MorphPart.Collapse]
                 val to = ls.full[MorphPart.Collapse]
                 val linked = from != null && to != null && !from.isEmpty && !to.isEmpty

@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +52,9 @@ import com.dre698.yuki.player.yuki
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 
+/** Stands for "between two lines"; drawn as the three dots, never as text. */
+private const val GAP_MARK = "\u266A"
+
 /**
  * One-line lyrics preview shown on the player page above the seek bar: the line being sung now (or a short
  * status), tap to open the full lyrics. Keeps a fixed height so changing lines never moves the controls.
@@ -92,9 +97,12 @@ fun LyricsPreview(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier
         lyrics == null -> LyricLine(0, "")
         lyrics.instrumental -> LyricLine(0, tr("Instrumental"))
         !lyrics.synced -> LyricLine(0, lyrics.lines.firstOrNull { it.text.isNotBlank() }?.text.orEmpty())
-        else -> lyrics.lines.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: LyricLine(0, "♪")
+        else -> lyrics.lines.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: LyricLine(0, GAP_MARK)
     }
     val dim = lyrics == null || lyrics.instrumental || !lyrics.synced
+    // A gap between lines shows the same three dots as the lyrics page, so opening the page only grows them.
+    val gapStart = lyrics?.lines?.getOrNull(index)?.time ?: 0L
+    val gapEnd = lyrics?.lines?.getOrNull(index + 1)?.time ?: (gapStart + 4000L)
 
     Box(
         modifier
@@ -114,6 +122,21 @@ fun LyricsPreview(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier
                 label = "lyricsPreview",
                 modifier = Modifier.weight(1f, fill = false),
             ) { shown ->
+                if (shown.text == GAP_MARK) {
+                    Canvas(Modifier.size(42.dp, 12.dp)) {
+                        val progress = if (gapEnd > gapStart) ((frame.longValue - gapStart).toFloat() / (gapEnd - gapStart)).coerceIn(0f, 1f) else 0f
+                        val r = 3.5.dp.toPx()
+                        for (i in 0..2) {
+                            val lit = (progress * 3f - i).coerceIn(0f, 1f)
+                            drawCircle(
+                                color = color.copy(alpha = 0.3f + 0.7f * lit),
+                                radius = r * (0.8f + 0.3f * lit),
+                                center = Offset(r + i * r * 3.2f, size.height / 2f),
+                            )
+                        }
+                    }
+                    return@AnimatedContent
+                }
                 val words = shown.words
                 var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                 val featherPx = with(LocalDensity.current) { 10.dp.toPx() }

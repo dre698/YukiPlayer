@@ -3,6 +3,7 @@
 package com.dre698.yuki.player.ui
 
 import androidx.compose.runtime.withFrameNanos
+import com.dre698.yuki.player.ui.screens.LyricsMorph
 import com.dre698.yuki.player.ui.screens.MorphSpots
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.CornerRadius
@@ -346,6 +347,7 @@ private fun MainContent() {
     val queue = remember { QueueSheetState(scope) }
     // Where the mini player and its cover sit, and where the full player's cover will land: the morph runs between them.
     val spots = remember { MorphSpots() }
+    val lyricsMorph = remember { LyricsMorph() }
     var miniRect by remember { mutableStateOf(Rect.Zero) }
     var miniArt by remember { mutableStateOf(Rect.Zero) }
     var fullBox by remember { mutableStateOf(Rect.Zero) }
@@ -726,6 +728,7 @@ private fun MainContent() {
                     hideArt = { expansion.value < 0.999f && !miniArt.isEmpty && !fullBox.isEmpty },
                     onArtBox = { fullBox = it },
                     spots = spots,
+                    lyricsMorph = lyricsMorph,
                     modifier = Modifier
                         .graphicsLayer {
                             val f = expansion.value
@@ -766,6 +769,8 @@ private fun MainContent() {
             val miniSide = miniArt.width
             val miniR = if (playingNow) miniSide / 2f else with(d) { (if (compactBars) 14.dp else 16.dp).toPx() }
             val fullR = with(d) { (if (playingNow) 28.dp else 20.dp).toPx() }
+            // With the lyrics page open the cover rests in its small round spot instead of the big one.
+            val pill = lyricsMorph.pillArt
             AlbumTheme(current) {
                 SongArt(
                     current,
@@ -774,16 +779,24 @@ private fun MainContent() {
                         .size(with(d) { side.toDp() })
                         .graphicsLayer {
                             val f = expansion.value
-                            val k = mix(miniSide / side, 1f, f)
+                            val q = if (pill.isEmpty) 0f else lyricsMorph.source().coerceIn(0f, 1f)
+                            val endLeft = mix(fullLeft, pill.left, q)
+                            val endTop = mix(fullTop, pill.top, q)
+                            val endK = mix(1f, if (pill.isEmpty) 1f else pill.width / side, q)
+                            val endR = mix(fullR, if (pill.isEmpty) fullR else pill.width / 2f, q)
+                            val k = mix(miniSide / side, endK, f)
                             transformOrigin = TransformOrigin(0f, 0f)
-                            translationX = mix(miniArt.left, fullLeft, f)
-                            translationY = mix(miniArt.top, fullTop, f)
+                            translationX = mix(miniArt.left, endLeft, f)
+                            translationY = mix(miniArt.top, endTop, f)
                             scaleX = k
                             scaleY = k
                             // The corner is set before scaling, so it is divided by the scale to land on the right size.
-                            shape = RoundedCornerShape(mix(miniR, fullR, f.coerceIn(0f, 1f)) / k)
+                            shape = RoundedCornerShape(mix(miniR, endR, f.coerceIn(0f, 1f)) / k)
                             clip = true
-                            alpha = if (f >= 0.999f) 0f else 1f
+                            // The same shadow the carousel's cover has at rest, grown in as the player opens and faded out as the cover moves to the lyrics page, so the hand-over does not pop it in or out.
+                            shadowElevation = 16.dp.toPx() * f.coerceIn(0f, 1f) * (1f - q)
+                            // At rest the carousel (q = 0) or the lyrics page's own cover (q = 1) is what shows.
+                            alpha = if (f >= 0.999f && (q <= 0.001f || q >= 0.999f)) 0f else 1f
                         },
                     RectangleShape,
                     px = 800,

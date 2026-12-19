@@ -122,13 +122,19 @@ fun LyricsPane(
     blurStrength: Float = 1f,
     align: TextAlign = TextAlign.Start,
     textScale: Float = 1f,
+    /** Opacity of every line but the sung one; the lyrics page lowers it while it opens out of the preview. */
+    inactiveAlpha: () -> Float = { 1f },
+    /** Opacity of the romanization and translation under each line; they fade in once the page has opened out of the preview. */
+    extrasAlpha: () -> Float = { 1f },
+    /** Opacity of the sung line; the lyrics page crossfades it with the preview line, since the two may wrap differently. */
+    sungAlpha: () -> Float = { 1f },
 ) {
     when {
         lyrics.instrumental -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(tr("Instrumental"), color = color.copy(alpha = 0.7f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         !lyrics.synced -> PlainLyrics(lyrics, color, align, textScale, modifier)
-        else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, modifier)
+        else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, inactiveAlpha, extrasAlpha, sungAlpha, modifier)
     }
 }
 
@@ -165,6 +171,9 @@ private fun SyncedLyrics(
     blurStrength: Float,
     align: TextAlign,
     textScale: Float,
+    inactiveAlpha: () -> Float,
+    extrasAlpha: () -> Float,
+    sungAlpha: () -> Float,
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -265,6 +274,9 @@ private fun SyncedLyrics(
                     align = align,
                     primaryAgent = primaryAgent,
                     textScale = textScale,
+                    inactiveAlpha = inactiveAlpha,
+                    extrasAlpha = extrasAlpha,
+                    sungAlpha = sungAlpha,
                     onClick = { if (line.time >= 0 && !line.isInterlude) onSeek(line.time) },
                 )
             }
@@ -291,6 +303,9 @@ private fun LyricLineItem(
     align: TextAlign,
     primaryAgent: String?,
     textScale: Float,
+    inactiveAlpha: () -> Float,
+    extrasAlpha: () -> Float,
+    sungAlpha: () -> Float,
     onClick: () -> Unit,
 ) {
     val active = role == LineRole.Active
@@ -337,7 +352,7 @@ private fun LyricLineItem(
             .fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .graphicsLayer {
-                this.alpha = alpha
+                this.alpha = alpha * (if (active) sungAlpha() else inactiveAlpha())
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(originX, 0.5f)
@@ -398,7 +413,7 @@ private fun LyricLineItem(
                     lineHeight = 26.sp * textScale,
                     fontWeight = FontWeight.Normal,
                     textAlign = effectiveAlign,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).graphicsLayer { this.alpha = extrasAlpha() },
                 )
             }
             // Same split for a translation written as "main (ad-lib)".
@@ -414,7 +429,7 @@ private fun LyricLineItem(
                     lineHeight = 26.sp * textScale,
                     fontWeight = FontWeight.Normal,
                     textAlign = effectiveAlign,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp).graphicsLayer { this.alpha = extrasAlpha() },
                 )
             }
             // An ad-lib can keep singing after the main line is done, so it stays on screen

@@ -41,7 +41,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.runtime.SideEffect
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.util.lerp
@@ -214,8 +213,6 @@ fun MiniPlayer(
     spots: MorphSpots = remember { MorphSpots() },
     /** True while the full player is open or opening: this card is hidden behind it, so its wave and marquees are held at rest and are back at rest, like the full player's, the moment the card shows again. */
     morphing: Boolean = false,
-    /** True while this card is hidden behind the full player (read only inside the wave's own effect, so it never recomposes the card). */
-    cardHidden: () -> Boolean = { morphing },
 ) {
     val controller = LocalContext.current.yuki.controller
     val playing by controller.isPlaying.collectAsStateWithLifecycle()
@@ -231,12 +228,8 @@ fun MiniPlayer(
     val artistSp = MaterialTheme.typography.bodySmall.fontSize.value
     val density = LocalDensity.current
     val barStroke = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 6.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round) }
-    // The wave is flat only while the card is hidden behind the full player, and grows back the moment the card shows again (not after the close has fully landed), so it is not flat for a moment after closing.
-    val miniAmplitude = remember { Animatable(if (playing && !cardHidden()) 1f else 0f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { (if (playing && !cardHidden()) 1f else 0f) }
-            .collectLatest { miniAmplitude.animateTo(it, tween(300)) }
-    }
+    // The wave follows play and pause only; opening or closing the full player does not flatten it.
+    val miniAmplitude = animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "miniAmplitude")
     // Worked out here, not inside the effect: reading `playing` in this body is what makes the corner follow play and pause.
     val playCornerPx = with(density) { (if (playing) (if (compact) 12.dp else 14.dp) else (if (compact) 40.dp else 48.dp) / 2).toPx() }
     androidx.compose.runtime.SideEffect {
@@ -344,7 +337,6 @@ fun FullPlayer(
     val scope = rememberCoroutineScope()
     // Derived, so these only recompose when they flip, not on every frame of the morph.
     val settled by remember { derivedStateOf { expansion() >= 0.999f } }
-    val inFlight by remember { derivedStateOf { val f = expansion(); f > HANDOFF_EPS && f < 0.999f } }
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showLyrics) { onLyricsOpenChange(showLyrics) }
@@ -662,7 +654,7 @@ fun FullPlayer(
                     labelsModifier = Modifier.morphSpot(spots.full, MorphPart.Labels).morphTrail(spots, MorphPart.Labels, MorphPart.Seek, expansion, 0.3f, 0.9f).lyricsLeave(lyricsP, 0.25f),
                     // The mini player's bar has no thumb: it grows out of nothing (scaled on Y only) while the player opens, once the bar has settled a little.
                     thumbScale = { smooth(((expansion() - 0.2f) / 0.6f).coerceIn(0f, 1f)) },
-                    flat = inFlight,
+                    flat = false,
                 )
 
                 Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

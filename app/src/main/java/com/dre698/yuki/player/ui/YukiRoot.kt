@@ -707,7 +707,6 @@ private fun MainContent() {
                     onArtBounds = { miniArt = it },
                     spots = spots,
                     morphing = playerActive,
-                    cardHidden = { expansion.value > HANDOFF_EPS },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)

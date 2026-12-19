@@ -19,6 +19,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +62,21 @@ internal fun ArtCarousel(
     val pager = rememberPagerState(initialPage = current.coerceAtLeast(0)) { queue.size.coerceAtLeast(1) }
     var swiped by remember { mutableStateOf(false) }
 
+    // Same song, new order (shuffle on/off): the pager is moved to the song's new page before the frame is measured, so for a frame it does not show whichever cover now sits on the old page number.
+    var lastWindow by remember { mutableIntStateOf(index) }
+    val reordered = remember { booleanArrayOf(false) }
+    SideEffect {
+        if (index == lastWindow && current >= 0 && current != pager.currentPage && !pager.isScrollInProgress) {
+            reordered[0] = true
+            pager.requestScrollToPage(current)
+        }
+        lastWindow = index
+    }
     LaunchedEffect(current, entries) {
+        if (reordered[0]) {
+            reordered[0] = false
+            return@LaunchedEffect
+        }
         if (current < 0 || current == pager.currentPage) return@LaunchedEffect
         swiped = false
         // Neighbors slide; a jump across the queue switches at once.

@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.dre698.yuki.player.yuki
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,13 @@ fun MarqueeText(
     fontSize: TextUnit = TextUnit.Unspecified,
     lineHeight: TextUnit = TextUnit.Unspecified,
     fade: Dp = 20.dp,
+    /**
+     * False holds the text at rest (the same clipped, end-faded look it has before it starts to scroll) and drops any
+     * scroll position. basicMarquee keeps its own clock from the moment it is composed, so the mini player's copy and
+     * the full player's copy of a title never share an offset; both are held at rest while the player is in flight, so
+     * whichever one takes over lands on the same frame as the other. Flipping it restarts the two second wait.
+     */
+    animate: Boolean = true,
 ) {
     val measurer = rememberTextMeasurer()
     val resolved = style.merge(color = color, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight)
@@ -58,6 +66,8 @@ fun MarqueeText(
         Text(text, modifier = modifier, style = resolved, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         return
     }
+    // A fresh node on every flip, so the scroll offset is back at the start and not wherever the last run stopped.
+    key(animate) {
     BoxWithConstraints(modifier) {
         val maxWidth = constraints.maxWidth
         val textWidth = remember(text, resolved) {
@@ -67,7 +77,7 @@ fun MarqueeText(
         var scrolling by remember(text, overflow) { mutableStateOf(false) }
         LaunchedEffect(text, overflow) {
             scrolling = false
-            if (overflow) {
+            if (overflow && animate) {
                 kotlinx.coroutines.delay(2000)
                 scrolling = true
             }
@@ -106,13 +116,16 @@ fun MarqueeText(
                         blendMode = BlendMode.DstIn,
                     )
                 }
-                .basicMarquee(
-                    iterations = Int.MAX_VALUE,
-                    initialDelayMillis = 2000,
-                    repeatDelayMillis = 1500,
-                    spacing = MarqueeSpacing(48.dp),
-                    velocity = 40.dp,
+                .then(
+                    if (!animate) Modifier else Modifier.basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        initialDelayMillis = 2000,
+                        repeatDelayMillis = 1500,
+                        spacing = MarqueeSpacing(48.dp),
+                        velocity = 40.dp,
+                    ),
                 ),
         )
+    }
     }
 }

@@ -77,6 +77,7 @@ import com.dre698.yuki.player.yt.YtRef
 import com.dre698.yuki.player.ui.screens.YtTab
 import kotlinx.coroutines.launch
 import android.widget.Toast
+import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.SortSpec
 import com.dre698.yuki.player.data.Sorts
 import androidx.compose.runtime.produceState
@@ -309,9 +310,11 @@ private fun MainContent() {
     val scope = rememberCoroutineScope()
     // A tiny stop threshold: by default a spring stops when 1% is left and the pieces jump that last bit in one frame, which shows up as a snap at the end.
     val expansion = remember { Animatable(if (expanded) 1f else 0f, visibilityThreshold = 0.0002f) }
-    // The mini player's own card (cover, title, artist, bar) and the full player used to swap in one frame at the very edge of the morph,
-    // which looked like the mini player's pieces snapped into place instead of arriving with the rest of the motion. They now crossfade
-    // over this last slice of the morph instead of cutting at a single instant.
+    // The mini player's card and the full player swap in one frame, like the lyrics page's pieces do (lyricsHandover): the full player is
+    // opaque from its first frame and starts exactly on the mini card (same rectangle, corners, colour, and every shared piece at its
+    // mini spot, size and colour), so the mini card is hidden the moment the player moves. Fading both over a slice of the morph made them
+    // add up to less than solid (the library showed through) and drew every title, artist and bar twice at two different places.
+    // Only the mini card's drop shadow is eased out over this slice of the morph, since the full player has none of its own.
     val handoffWidth = 0.08f
     val backAnim = remember { Animatable(0f) }
     var containerH by remember { mutableFloatStateOf(1f) }
@@ -364,6 +367,9 @@ private fun MainContent() {
     var miniArt by remember { mutableStateOf(Rect.Zero) }
     var fullBox by remember { mutableStateOf(Rect.Zero) }
     val playingNow by app.controller.isPlaying.collectAsStateWithLifecycle()
+    // The flying cover is solid from its first frame, so the big picture has to be in memory before the player opens (else it would show the placeholder for a moment).
+    val artContext = LocalContext.current.applicationContext
+    LaunchedEffect(current?.id) { current?.let { ArtCache.load(artContext, it, 800) } }
     SideEffect { if (queue.heightPx <= 0f) queue.heightPx = containerH }
     LaunchedEffect(Unit) { snapshotFlow { expansion.value >= 0.999f }.collect { queue.armed = it } }
     LaunchedEffect(sheetVisible) { if (!sheetVisible) queue.reset() }
@@ -693,14 +699,15 @@ private fun MainContent() {
                     compact = compactBars,
                     onArtBounds = { miniArt = it },
                     spots = spots,
+                    morphing = sheetVisible,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)
                         .widthIn(max = 400.dp)
                         .onGloballyPositioned { miniRect = it.boundsInRoot() }
                         // The full player takes over from the first frame: its title, artist, bar, buttons and cover are the mini player's own pieces moved, so the mini one must not show next to them.
-                        // Faded, not switched, over the last sliver of the morph so it arrives with the motion instead of popping in.
-                        .graphicsLayer { alpha = 1f - smooth((expansion.value / handoffWidth).coerceIn(0f, 1f)) }
+                        // Switched, not faded: the full player already sits on it, solid and identical, so there is nothing to blend.
+                        .graphicsLayer { alpha = if (expansion.value > 0.001f) 0f else 1f }
                         .then(sheetDragModifier),
                 )
             }
@@ -766,8 +773,9 @@ private fun MainContent() {
                                 top = (mix(miniCorner, 0f, f) + b * 32.dp.toPx()).coerceAtLeast(0f),
                                 bottom = b * 32.dp.toPx(),
                             )
-                            // Fades in across the same sliver the mini player fades out over, instead of popping in once the mini player is gone.
-                            alpha = smooth((f / handoffWidth).coerceIn(0f, 1f))
+                            // Solid from the first frame (see handoffWidth); only the mini card's shadow is carried over and eased out.
+                            alpha = 1f
+                            shadowElevation = 6.dp.toPx() * (1f - smooth((f / handoffWidth).coerceIn(0f, 1f)))
                             clip = true
                         }
                         .then(playerDragModifier),
@@ -811,9 +819,8 @@ private fun MainContent() {
                             // The same shadow the carousel's cover has at rest, grown in as the player opens and faded out as the cover moves to the lyrics page, so the hand-over does not pop it in or out.
                             shadowElevation = 16.dp.toPx() * f.coerceIn(0f, 1f) * (1f - q)
                             // At rest the carousel (q = 0) or the lyrics page's own cover (q = 1) is what shows.
-                            // Near the mini player it fades out in step with the full player, instead of vanishing the instant the mini player's own cover pops back in.
-                            val nearMini = smooth((f / handoffWidth).coerceIn(0f, 1f))
-                            alpha = nearMini * (if (f >= 0.999f && (q <= 0.001f || q >= 0.999f)) 0f else 1f)
+                            // Near the mini player it is solid and sits on the mini cover's own spot, so the swap with the mini player's cover is invisible.
+                            alpha = if (f >= 0.999f && (q <= 0.001f || q >= 0.999f)) 0f else 1f
                         },
                     RectangleShape,
                     px = 800,

@@ -50,6 +50,13 @@ fun WavySeekBar(
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     /** How much of its height the thumb has, 0..1; the player page grows it in while the mini player opens (the mini player's bar has no thumb). Only read while drawing. */
     thumbScale: () -> Float = { 1f },
+    /**
+     * True while this bar is in flight during the mini/full player morph. The wave's own motion runs on each bar's own
+     * clock, so the mini player's bar and this one are never in step; flattened like this the wave is gone before the
+     * pieces have moved far apart, instead of two waves caught at different phases. A plain Boolean, not a lambda: it
+     * only changes twice per morph, so reading it does not recompose the bar every frame.
+     */
+    flat: Boolean = false,
 ) {
     val density = LocalDensity.current
     val edge = 8.dp
@@ -60,7 +67,7 @@ fun WavySeekBar(
     val shown = dragging ?: progress.coerceIn(0f, 1f)
 
     val amplitude by animateFloatAsState(
-        targetValue = if (isPlaying && dragging == null) 1f else 0f,
+        targetValue = if (isPlaying && dragging == null && !flat) 1f else 0f,
         animationSpec = tween(300),
         label = "amplitude",
     )

@@ -204,7 +204,16 @@ import com.dre698.yuki.player.i18n.tr
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, onArtBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}, spots: MorphSpots = remember { MorphSpots() }) {
+fun MiniPlayer(
+    song: Song,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onArtBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    spots: MorphSpots = remember { MorphSpots() },
+    /** True while the full player is open or opening: this card is hidden behind it, so its wave and marquees are held at rest and are back at rest, like the full player's, the moment the card shows again. */
+    morphing: Boolean = false,
+) {
     val controller = LocalContext.current.yuki.controller
     val playing by controller.isPlaying.collectAsStateWithLifecycle()
     val position by controller.positionMs.collectAsStateWithLifecycle()
@@ -219,7 +228,7 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
     val artistSp = MaterialTheme.typography.bodySmall.fontSize.value
     val density = LocalDensity.current
     val barStroke = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 6.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round) }
-    val miniAmplitude by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "miniAmplitude")
+    val miniAmplitude by animateFloatAsState(if (playing && !morphing) 1f else 0f, tween(300), label = "miniAmplitude")
     // Worked out here, not inside the effect: reading `playing` in this body is what makes the corner follow play and pause.
     val playCornerPx = with(density) { (if (playing) (if (compact) 12.dp else 14.dp) else (if (compact) 40.dp else 48.dp) / 2).toPx() }
     androidx.compose.runtime.SideEffect {
@@ -258,8 +267,8 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
                 SongArt(song, Modifier.size(unit).onGloballyPositioned { onArtBounds(it.boundsInRoot()) }, RoundedCornerShape(if (playing) unit / 2 else if (compact) 14.dp else 16.dp))
                 Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
                 Column(Modifier.weight(1f)) {
-                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.Bold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
-                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f))
+                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.Bold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer, animate = !morphing)
+                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f), animate = !morphing)
                 }
                 MorphIconButton(
                     onClick = controller::togglePlay,
@@ -325,6 +334,9 @@ fun FullPlayer(
     val lyricsSizePref by settings.lyricsSize.flow.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    // Derived, so these only recompose when they flip, not on every frame of the morph.
+    val settled by remember { derivedStateOf { expansion() >= 0.999f } }
+    val inFlight by remember { derivedStateOf { val f = expansion(); f > 0.001f && f < 0.999f } }
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showLyrics) { onLyricsOpenChange(showLyrics) }
@@ -595,11 +607,13 @@ fun FullPlayer(
                                 fontSize = 28.sp,
                                 lineHeight = 34.sp,
                                 fontWeight = FontWeight.Bold,
+                                animate = settled,
                             )
                             MarqueeText(
                                 names.joinToString(", "),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = scheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                animate = settled,
                                 modifier = Modifier
                                     .morphSpot(spots.full, MorphPart.Artist)
                                     .morphSpot(ls.mini, MorphPart.Artist)
@@ -640,6 +654,7 @@ fun FullPlayer(
                     labelsModifier = Modifier.morphSpot(spots.full, MorphPart.Labels).morphTrail(spots, MorphPart.Labels, MorphPart.Seek, expansion, 0.3f, 0.9f).lyricsLeave(lyricsP, 0.25f),
                     // The mini player's bar has no thumb: it grows out of nothing (scaled on Y only) while the player opens, once the bar has settled a little.
                     thumbScale = { smooth(((expansion() - 0.2f) / 0.6f).coerceIn(0f, 1f)) },
+                    flat = inFlight,
                 )
 
                 Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1042,7 +1057,7 @@ private fun audioInfo(context: Context, song: Song): String? {
 }
 
 @Composable
-private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsModifier: Modifier = Modifier, thumbScale: () -> Float = { 1f }) {
+private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsModifier: Modifier = Modifier, thumbScale: () -> Float = { 1f }, flat: Boolean = false) {
     val context = LocalContext.current
     val controller = context.yuki.controller
     val position by controller.positionMs.collectAsStateWithLifecycle()
@@ -1069,6 +1084,7 @@ private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsMod
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f),
             thumbScale = thumbScale,
+            flat = flat,
         )
         Row(labelsModifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(formatTime(position), style = MaterialTheme.typography.labelMedium)

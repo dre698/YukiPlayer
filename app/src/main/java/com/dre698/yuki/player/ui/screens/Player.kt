@@ -218,6 +218,7 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
     val titleSp = (if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge).fontSize.value
     val artistSp = MaterialTheme.typography.bodySmall.fontSize.value
     val density = LocalDensity.current
+    val miniAmplitude by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "miniAmplitude")
     // Worked out here, not inside the effect: reading `playing` in this body is what makes the corner follow play and pause.
     val playCornerPx = with(density) { (if (playing) (if (compact) 12.dp else 14.dp) else (if (compact) 40.dp else 48.dp) / 2).toPx() }
     androidx.compose.runtime.SideEffect {
@@ -273,6 +274,8 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
             }
             LinearWavyProgressIndicator(
                 progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
+                // The wave follows play and pause like the full player's bar. The default amplitude depends on the progress instead (it is flat near the start and the end), which looked like the wave was inverted.
+                amplitude = { miniAmplitude },
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = if (compact) 6.dp else 8.dp).morphSpot(spots.mini, MorphPart.Seek),
                 color = scheme.primary,
                 trackColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
@@ -627,6 +630,8 @@ fun FullPlayer(
                         .morphTint(scheme.primary, expansion)
                         .lyricsFade(lyricsP, 0.1f, 0.3f),
                     labelsModifier = Modifier.morphSpot(spots.full, MorphPart.Labels).morphTrail(spots, MorphPart.Labels, MorphPart.Seek, expansion, 0.3f, 0.9f).lyricsLeave(lyricsP, 0.25f),
+                    // The mini player's bar has no thumb: it grows out of nothing (scaled on Y only) while the player opens, once the bar has settled a little.
+                    thumbScale = { smooth(((expansion() - 0.2f) / 0.6f).coerceIn(0f, 1f)) },
                 )
 
                 Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1029,7 +1034,7 @@ private fun audioInfo(context: Context, song: Song): String? {
 }
 
 @Composable
-private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsModifier: Modifier = Modifier) {
+private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsModifier: Modifier = Modifier, thumbScale: () -> Float = { 1f }) {
     val context = LocalContext.current
     val controller = context.yuki.controller
     val position by controller.positionMs.collectAsStateWithLifecycle()
@@ -1055,6 +1060,7 @@ private fun SeekSection(song: Song?, barModifier: Modifier = Modifier, labelsMod
             modifier = barModifier,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f),
+            thumbScale = thumbScale,
         )
         Row(labelsModifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(formatTime(position), style = MaterialTheme.typography.labelMedium)

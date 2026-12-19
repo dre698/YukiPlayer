@@ -48,6 +48,8 @@ fun WavySeekBar(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    /** How much of its height the thumb has, 0..1; the player page grows it in while the mini player opens (the mini player's bar has no thumb). Only read while drawing. */
+    thumbScale: () -> Float = { 1f },
 ) {
     val density = LocalDensity.current
     val edge = 8.dp
@@ -105,7 +107,8 @@ fun WavySeekBar(
         Canvas(Modifier.fillMaxSize()) {
             val x = edgePx + (size.width - 2 * edgePx) * shown
             val w = 6.dp.toPx()
-            val h = thumbHeight.toPx()
+            val h = thumbHeight.toPx() * thumbScale().coerceIn(0f, 1f)
+            if (h < 0.5f) return@Canvas
             drawRoundRect(
                 color = color,
                 topLeft = Offset(x - w / 2f, size.height / 2f - h / 2f),

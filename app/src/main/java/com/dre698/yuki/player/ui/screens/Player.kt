@@ -218,6 +218,7 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
     val titleSp = (if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge).fontSize.value
     val artistSp = MaterialTheme.typography.bodySmall.fontSize.value
     val density = LocalDensity.current
+    val barStroke = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 6.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round) }
     val miniAmplitude by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "miniAmplitude")
     // Worked out here, not inside the effect: reading `playing` in this body is what makes the corner follow play and pause.
     val playCornerPx = with(density) { (if (playing) (if (compact) 12.dp else 14.dp) else (if (compact) 40.dp else 48.dp) / 2).toPx() }
@@ -257,8 +258,8 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
                 SongArt(song, Modifier.size(unit).onGloballyPositioned { onArtBounds(it.boundsInRoot()) }, RoundedCornerShape(if (playing) unit / 2 else if (compact) 14.dp else 16.dp))
                 Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
                 Column(Modifier.weight(1f)) {
-                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.SemiBold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
-                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.75f))
+                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.Bold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
+                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f))
                 }
                 MorphIconButton(
                     onClick = controller::togglePlay,
@@ -278,7 +279,14 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
                 amplitude = { miniAmplitude },
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = if (compact) 6.dp else 8.dp).morphSpot(spots.mini, MorphPart.Seek),
                 color = scheme.primary,
-                trackColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
+                // Drawn exactly like the full player's bar (stroke, gaps, wave, track colour) so the one that takes over while the player opens is the same picture, not a second, different bar.
+                trackColor = scheme.primary.copy(alpha = 0.25f),
+                stroke = barStroke,
+                trackStroke = barStroke,
+                gapSize = 10.dp,
+                stopSize = 4.dp,
+                wavelength = 32.dp,
+                waveSpeed = 16.dp,
             )
         }
     }

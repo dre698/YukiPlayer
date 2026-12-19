@@ -693,8 +693,8 @@ private fun MainContent() {
                         .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)
                         .widthIn(max = 400.dp)
                         .onGloballyPositioned { miniRect = it.boundsInRoot() }
-                        // Stays solid while the full player fades in over it (see below), then goes: it is covered by then.
-                        .graphicsLayer { alpha = if (expansion.value > 0.08f) 0f else 1f }
+                        // The full player takes over from the first frame: its title, artist, bar, buttons and cover are the mini player's own pieces moved, so the mini one must not show next to them.
+                        .graphicsLayer { alpha = if (expansion.value > 0.001f) 0f else 1f }
                         .then(sheetDragModifier),
                 )
             }
@@ -760,11 +760,7 @@ private fun MainContent() {
                                 top = (mix(miniCorner, 0f, f) + b * 32.dp.toPx()).coerceAtLeast(0f),
                                 bottom = b * 32.dp.toPx(),
                             )
-                            // Fades in over the first few percent instead of cutting in: its copies of the title, artist and bar are drawn in the full player's weight and wave, which differ a little from the mini player's, so the hand-over (in both directions) is a short crossfade and not a pop.
-                            alpha = if (f <= 0.001f) 0f else {
-                                val a = (f / 0.06f).coerceIn(0f, 1f)
-                                a * a * (3f - 2f * a)
-                            }
+                            alpha = if (f <= 0.001f) 0f else 1f
                             clip = true
                         }
                         .then(playerDragModifier),

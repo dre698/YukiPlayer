@@ -338,8 +338,8 @@ private fun MainContent() {
             }
             val end = if (target) 1f else 0f
             if (gesture || target) {
-                // Opening is the spring it had when the lyrics morph was added: quick off the mark and a soft landing. (The slow-start tween made opening feel sluggish.)
-                expansion.animateTo(end, spring(dampingRatio = 1f, stiffness = 450f), initialVelocity = velocity)
+                // Opening is a spring: quick off the mark, a touch under critical damping and softer stiffness so it settles instead of stopping rigidly. (The slow-start tween made opening feel sluggish.)
+                expansion.animateTo(end, spring(dampingRatio = 0.88f, stiffness = 300f), initialVelocity = velocity)
             } else {
                 // A shorter way (picked up half way) takes proportionally less time.
                 val left = kotlin.math.abs(end - expansion.value).coerceIn(0.4f, 1f)

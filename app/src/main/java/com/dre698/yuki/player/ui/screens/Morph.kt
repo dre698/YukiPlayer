@@ -32,6 +32,15 @@ import kotlin.math.roundToInt
 internal const val MORPH_MS = 600
 internal val MORPH_EASING = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
 
+/**
+ * The mini player and the full player travel the whole height of the screen, many times the distance the lyrics page's
+ * pieces cover, so with the lyrics timing they were still moving fast when they arrived. A longer run and a softer
+ * curve (slower to leave, and a long tail that is nearly still before it lands) keep the speed at each end as low as the
+ * lyrics page's. Change these two to retime the player open and close.
+ */
+internal const val SHEET_MS = 760
+internal val SHEET_EASING = CubicBezierEasing(0.5f, 0f, 0.04f, 1f)
+
 /** The pieces the mini player and the full player share; each one travels from its mini spot to its full spot while the player opens. */
 enum class MorphPart { Title, Artist, Seek, Play, Next, Prev, Preview, Labels, Collapse }
 

@@ -6,6 +6,8 @@ import androidx.compose.runtime.withFrameNanos
 import com.dre698.yuki.player.ui.screens.LyricsMorph
 import com.dre698.yuki.player.ui.screens.MORPH_EASING
 import com.dre698.yuki.player.ui.screens.MORPH_MS
+import com.dre698.yuki.player.ui.screens.SHEET_EASING
+import com.dre698.yuki.player.ui.screens.SHEET_MS
 import com.dre698.yuki.player.ui.screens.smooth
 import com.dre698.yuki.player.ui.screens.MorphSpots
 import androidx.compose.foundation.layout.size
@@ -336,7 +338,7 @@ private fun MainContent() {
             } else {
                 // A shorter way (picked up half way) takes proportionally less time.
                 val left = kotlin.math.abs(end - expansion.value).coerceIn(0.4f, 1f)
-                expansion.animateTo(end, tween((MORPH_MS * left).toInt(), easing = MORPH_EASING))
+                expansion.animateTo(end, tween((SHEET_MS * left).toInt(), easing = SHEET_EASING))
             }
             if (!target) warm = false
         }

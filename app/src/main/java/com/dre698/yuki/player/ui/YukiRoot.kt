@@ -337,7 +337,8 @@ private fun MainContent() {
                 withFrameNanos { }
             }
             val end = if (target) 1f else 0f
-            if (gesture) {
+            if (gesture || target) {
+                // Opening is the spring it had when the lyrics morph was added: quick off the mark and a soft landing. (The slow-start tween made opening feel sluggish.)
                 expansion.animateTo(end, spring(dampingRatio = 1f, stiffness = 450f), initialVelocity = velocity)
             } else {
                 // A shorter way (picked up half way) takes proportionally less time.

@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.screens
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -21,6 +22,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+
+/**
+ * How long the mini player, the full player and the lyrics page take to morph into each other, and how it eases (slow
+ * start, long soft landing). A tween and not a spring: a spring is at its fastest right at the start, so every piece
+ * snapped off in the first frames, and it stops with a small jump at the end; this one eases in, glides, and lands
+ * exactly on 1. Change these two to retime all the morphs at once.
+ */
+internal const val MORPH_MS = 600
+internal val MORPH_EASING = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
 
 /** The pieces the mini player and the full player share; each one travels from its mini spot to its full spot while the player opens. */
 enum class MorphPart { Title, Artist, Seek, Play, Next, Prev, Preview, Labels, Collapse }

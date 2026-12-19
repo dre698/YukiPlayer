@@ -246,7 +246,7 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
             ),
         // Square bottom corners: the nav bar docks flush underneath.
         shape = RoundedCornerShape(topStart = if (compact) 28.dp else 32.dp, topEnd = if (compact) 28.dp else 32.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
-        color = scheme.secondaryContainer,
+        color = scheme.primaryContainer,
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,
     ) {
@@ -256,8 +256,8 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
                 SongArt(song, Modifier.size(unit).onGloballyPositioned { onArtBounds(it.boundsInRoot()) }, RoundedCornerShape(if (playing) unit / 2 else if (compact) 14.dp else 16.dp))
                 Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
                 Column(Modifier.weight(1f)) {
-                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.SemiBold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onSecondaryContainer)
-                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer.copy(alpha = 0.75f))
+                    MarqueeText(song.title, modifier = Modifier.morphSpot(spots.mini, MorphPart.Title), fontWeight = FontWeight.SemiBold, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
+                    MarqueeText(song.artists.joinToString(", "), modifier = Modifier.morphSpot(spots.mini, MorphPart.Artist), style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.75f))
                 }
                 MorphIconButton(
                     onClick = controller::togglePlay,
@@ -269,21 +269,17 @@ fun MiniPlayer(song: Song, onExpand: () -> Unit, modifier: Modifier = Modifier, 
                     restCorner = if (playing) (if (compact) 12.dp else 14.dp) else unit / 2,
                 ) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) }
                 Spacer(Modifier.width(if (compact) 2.dp else 6.dp))
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = controller::next, modifier = Modifier.morphSpot(spots.mini, MorphPart.Next)) { Icon(Icons.Rounded.SkipNext, tr("Next"), tint = scheme.onSecondaryContainer) }
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = controller::next, modifier = Modifier.morphSpot(spots.mini, MorphPart.Next)) { Icon(Icons.Rounded.SkipNext, tr("Next"), tint = scheme.onPrimaryContainer) }
             }
             LinearWavyProgressIndicator(
                 progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = if (compact) 6.dp else 8.dp).morphSpot(spots.mini, MorphPart.Seek),
                 color = scheme.primary,
-                trackColor = scheme.onSecondaryContainer.copy(alpha = 0.15f),
+                trackColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
             )
         }
     }
 }
-
-/** How long the player and the lyrics page take to morph into each other, and how it eases (slow start, long soft landing). */
-private const val LYRICS_MORPH_MS = 600
-private val LYRICS_MORPH_EASING = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -339,7 +335,7 @@ fun FullPlayer(
     var draggingBack by remember { mutableStateOf(false) }
     LaunchedEffect(showLyrics) {
         // A tween instead of a spring: a spring is at its fastest right at the start, which made the pieces snap off; this one eases in, glides, and lands exactly on 1.
-        lyricsPage.animateTo(showLyrics, tween(LYRICS_MORPH_MS, easing = LYRICS_MORPH_EASING))
+        lyricsPage.animateTo(showLyrics, tween(MORPH_MS, easing = MORPH_EASING))
         draggingBack = false
     }
     // How far the lyrics page is open, 0..1: it follows the opening and closing spring and the back gesture alike.
@@ -410,9 +406,9 @@ fun FullPlayer(
     Box(
         modifier
             .fillMaxSize()
-            // Starts in the mini player's colour and settles into the player's own while it opens.
+            // Same colour as the mini player, so nothing changes colour while it opens.
             .drawBehind {
-                drawRect(androidx.compose.ui.graphics.lerp(scheme.secondaryContainer, scheme.primaryContainer, (expansion() / 0.6f).coerceIn(0f, 1f)))
+                drawRect(scheme.primaryContainer)
             }
             // Swallow touches so the library underneath cannot be tapped through the player.
             .pointerInput(Unit) { detectTapGestures { } }
@@ -583,7 +579,7 @@ fun FullPlayer(
                                     .morphSpot(spots.full, MorphPart.Title)
                                     .morphSpot(ls.mini, MorphPart.Title)
                                     .morphFromMini(spots, MorphPart.Title, MorphMode.Text, expansion, fullSp = 28f)
-                                    .morphTint(scheme.onSecondaryContainer, expansion)
+                                    .morphTint(scheme.onPrimaryContainer, expansion)
                                     .lyricsHandover(lyricsP),
                                 fontSize = 28.sp,
                                 lineHeight = 34.sp,
@@ -597,7 +593,7 @@ fun FullPlayer(
                                     .morphSpot(spots.full, MorphPart.Artist)
                                     .morphSpot(ls.mini, MorphPart.Artist)
                                     .morphFromMini(spots, MorphPart.Artist, MorphMode.Text, expansion, fullSp = MaterialTheme.typography.titleMedium.fontSize.value)
-                                    .morphTint(scheme.onSecondaryContainer, expansion)
+                                    .morphTint(scheme.onPrimaryContainer, expansion)
                                     .lyricsHandover(lyricsP)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
@@ -648,7 +644,7 @@ fun FullPlayer(
                     ) {
                         Icon(if (playingState) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playingState) tr("Pause") else tr("Play"), Modifier.size(40.dp))
                     }
-                    MorphIconButton(onClick = controller::next, container = scheme.primary, content = scheme.onPrimary, modifier = Modifier.weight(1f).morphSpot(spots.full, MorphPart.Next).morphFromMini(spots, MorphPart.Next, MorphMode.Move, expansion).lyricsLeave(lyricsP, 0.3f, scaleTo = 0.6f), height = 88.dp, morph = morphButton(spots, MorphPart.Next, expansion, miniContainer = scheme.primary.copy(alpha = 0f), miniContent = scheme.onSecondaryContainer, miniIconScale = 0.75f)) {
+                    MorphIconButton(onClick = controller::next, container = scheme.primary, content = scheme.onPrimary, modifier = Modifier.weight(1f).morphSpot(spots.full, MorphPart.Next).morphFromMini(spots, MorphPart.Next, MorphMode.Move, expansion).lyricsLeave(lyricsP, 0.3f, scaleTo = 0.6f), height = 88.dp, morph = morphButton(spots, MorphPart.Next, expansion, miniContainer = scheme.primary.copy(alpha = 0f), miniContent = scheme.onPrimaryContainer, miniIconScale = 0.75f)) {
                         Icon(Icons.Rounded.SkipNext, tr("Next"), Modifier.size(32.dp))
                     }
                 }

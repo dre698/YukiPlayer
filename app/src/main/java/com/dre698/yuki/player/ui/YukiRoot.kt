@@ -4,6 +4,8 @@ package com.dre698.yuki.player.ui
 
 import androidx.compose.runtime.withFrameNanos
 import com.dre698.yuki.player.ui.screens.LyricsMorph
+import com.dre698.yuki.player.ui.screens.MORPH_EASING
+import com.dre698.yuki.player.ui.screens.MORPH_MS
 import com.dre698.yuki.player.ui.screens.MorphSpots
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.CornerRadius
@@ -304,13 +306,15 @@ private fun MainContent() {
         draggingBack = false
     }
     val scope = rememberCoroutineScope()
-    val expansion = remember { Animatable(if (expanded) 1f else 0f) }
+    // A tiny stop threshold: by default a spring stops when 1% is left and the pieces jump that last bit in one frame, which shows up as a snap at the end.
+    val expansion = remember { Animatable(if (expanded) 1f else 0f, visibilityThreshold = 0.0002f) }
     val backAnim = remember { Animatable(0f) }
     var containerH by remember { mutableFloatStateOf(1f) }
     val sheetVisible by remember { derivedStateOf { expansion.value > 0.001f } }
     // The full player is composed a couple of frames before it opens, so the first frames of the morph are not spent building it.
     var warm by remember { mutableStateOf(false) }
-    fun setExpanded(target: Boolean, velocity: Float = 0f) {
+    // [gesture] is true when the player is let go after a drag: then a spring carries on at the finger's speed. Taps, the back gesture and buttons use the same slow-start tween as the lyrics page (a spring is at its fastest in the first frames, which made every piece snap off).
+    fun setExpanded(target: Boolean, velocity: Float = 0f, gesture: Boolean = false) {
         expanded = target
         scope.launch {
             if (target && !sheetVisible) {
@@ -318,11 +322,14 @@ private fun MainContent() {
                 withFrameNanos { }
                 withFrameNanos { }
             }
-            expansion.animateTo(
-                if (target) 1f else 0f,
-                spring(dampingRatio = 1f, stiffness = 450f),
-                initialVelocity = velocity,
-            )
+            val end = if (target) 1f else 0f
+            if (gesture) {
+                expansion.animateTo(end, spring(dampingRatio = 1f, stiffness = 450f), initialVelocity = velocity)
+            } else {
+                // A shorter way (picked up half way) takes proportionally less time.
+                val left = kotlin.math.abs(end - expansion.value).coerceIn(0.4f, 1f)
+                expansion.animateTo(end, tween((MORPH_MS * left).toInt(), easing = MORPH_EASING))
+            }
             if (!target) warm = false
         }
     }
@@ -340,7 +347,7 @@ private fun MainContent() {
                 f < -1.2f -> false
                 else -> expansion.value > 0.5f
             }
-            setExpanded(target, f)
+            setExpanded(target, f, gesture = true)
         },
     )
     // The open player has its own drag: pulling up past fully expanded drags the queue sheet in under the finger.
@@ -392,7 +399,7 @@ private fun MainContent() {
                     f < -1.2f -> false
                     else -> expansion.value > 0.5f
                 }
-                setExpanded(target, f)
+                setExpanded(target, f, gesture = true)
             }
         },
     )
@@ -686,7 +693,8 @@ private fun MainContent() {
                         .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)
                         .widthIn(max = 400.dp)
                         .onGloballyPositioned { miniRect = it.boundsInRoot() }
-                        .graphicsLayer { alpha = (1f - expansion.value * 4f).coerceIn(0f, 1f) }
+                        // Stays solid while the full player fades in over it (see below), then goes: it is covered by then.
+                        .graphicsLayer { alpha = if (expansion.value > 0.08f) 0f else 1f }
                         .then(sheetDragModifier),
                 )
             }
@@ -752,7 +760,11 @@ private fun MainContent() {
                                 top = (mix(miniCorner, 0f, f) + b * 32.dp.toPx()).coerceAtLeast(0f),
                                 bottom = b * 32.dp.toPx(),
                             )
-                            alpha = if (f <= 0.001f) 0f else 1f
+                            // Fades in over the first few percent instead of cutting in: its copies of the title, artist and bar are drawn in the full player's weight and wave, which differ a little from the mini player's, so the hand-over (in both directions) is a short crossfade and not a pop.
+                            alpha = if (f <= 0.001f) 0f else {
+                                val a = (f / 0.06f).coerceIn(0f, 1f)
+                                a * a * (3f - 2f * a)
+                            }
                             clip = true
                         }
                         .then(playerDragModifier),

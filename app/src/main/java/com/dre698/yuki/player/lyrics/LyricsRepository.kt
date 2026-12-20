@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -95,6 +96,41 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         deleteStored(cacheDir, song)
         File(cacheDir, "${song.id}.none").delete()
         lyrics
+    }
+
+    /**
+     * Imports the .ttml/.lrc files that sit next to [songs] (same name, or "Artist - Title") as saved
+     * lyrics, so they stay even if the file is moved. Songs that already have saved or fetched
+     * lyrics are left alone. Returns how many songs got lyrics.
+     */
+    suspend fun scanLocal(songs: List<Song>): Int = withContext(Dispatchers.IO) {
+        val gate = Semaphore(8)
+        coroutineScope {
+            songs.map { song -> async { gate.withPermit { if (importSidecar(song)) 1 else 0 } } }.awaitAll().sum()
+        }
+    }
+
+    private fun hasStored(dir: File, song: Song) = EXTS.any { File(dir, "${song.id}.$it").isFile }
+
+    private fun importSidecar(song: Song): Boolean {
+        val path = song.path ?: return false
+        if (song.videoId != null || hasStored(manualDir, song) || hasStored(cacheDir, song)) return false
+        val base = path.substringBeforeLast('.', path)
+        val artist = song.artist.trim().takeUnless { it.isEmpty() || it == "Unknown artist" }
+        val named = File(File(path).parentFile, (if (artist != null) "$artist - ${song.title}" else song.title).replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+        for (stem in listOf(base, named.path)) {
+            for (ext in listOf("ttml", "lrc")) {
+                val f = File("$stem.$ext")
+                val text = runCatching { if (f.isFile) f.readText() else null }.getOrNull() ?: continue
+                val parsed = if (ext == "ttml") TtmlParser.parse(text, "Saved file") else LrcParser.parse(text, "Saved file")
+                if (parsed == null) continue
+                val saved = runCatching { File(manualDir, "${song.id}.$ext").writeText(text) }.isSuccess
+                if (!saved) return false
+                File(cacheDir, "${song.id}.none").delete()
+                return true
+            }
+        }
+        return false
     }
 
     /** Deletes every cached (fetched) lyric; files the user chose or saved are kept. */

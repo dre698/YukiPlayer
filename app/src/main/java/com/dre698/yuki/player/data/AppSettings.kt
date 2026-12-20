@@ -154,6 +154,9 @@ class AppSettings(context: Context) {
     val preferTtml = BoolPref(prefs, "prefer_ttml", true)
     val avoidCensored = BoolPref(prefs, "avoid_censored", false)
 
+    /** Imports the .lrc/.ttml files found next to the songs as saved lyrics whenever the library loads. */
+    val autoScanLrc = BoolPref(prefs, "auto_scan_lrc", false)
+
     /**
      * Try-order of lyrics sources, first match wins; ids match
      * `com.dre698.yuki.player.lyrics.LyricsSourceCatalog` ("saved", "local", "apple", "better_lyrics",

@@ -10,6 +10,7 @@ import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.MediaRepository
 import com.dre698.yuki.player.data.PlayHistory
 import com.dre698.yuki.player.i18n.I18n
+import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.data.PlaylistStore
 import com.dre698.yuki.player.lyrics.LyricsHolder
 import com.dre698.yuki.player.playback.PlayerController
@@ -128,6 +129,15 @@ class YukiApp : Application() {
             }
         }
 
+        // Switching on "Auto-scan lyrics files" imports the ones next to the songs right away.
+        scope.launch {
+            settings.autoScanLrc.flow.drop(1).collect { on ->
+                if (on) lyrics.scanLocal(repo.scanned.value) { n ->
+                    if (n > 0) android.widget.Toast.makeText(this@YukiApp, tr("Lyrics files imported") + ": $n", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         // Changing the artist separators re-splits the library that is already loaded.
         scope.launch {
             combine(
@@ -159,6 +169,7 @@ class YukiApp : Application() {
         val songs = repo.refresh()
         controller.setLibrary(songs + yt.remote.all())
         scope.launch(Dispatchers.IO) { ArtCache.prefetch(this@YukiApp, songs) }
+        if (settings.autoScanLrc.flow.value) lyrics.scanLocal(songs)
     }
 }
 

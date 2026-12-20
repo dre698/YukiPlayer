@@ -212,6 +212,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.FormatListNumbered, "Lyrics source priority", "Choose which lyrics source is tried first"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.Sync, "Prefer word-synced lyrics", "Try TTML sources first for per-word timing"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.VisibilityOff, "Avoid censored lyrics", "Prefer sources without masked words"),
+    Hit(SettingsCategory.LYRICS, Icons.Rounded.Subtitles, "Auto-scan lyrics files", "Import .lrc and .ttml files next to your songs when the library loads"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.Translate, "Show translation", "Translated to the app language automatically"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.SortByAlpha, "Show romanization", "Written in Latin letters for CJK, Cyrillic, Hangul and more"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.Translate, "Online romanization", "Readings for Japanese kanji"),
@@ -578,6 +579,7 @@ private fun LyricsPage(onOpenLyricsSourceOrder: () -> Unit) {
         SwitchRow(tr("Fetch lyrics online"), tr("Look up lyrics automatically when none are saved"), settings.fetchOnline, Icons.Rounded.CloudDownload)
         ActionRow(tr("Lyrics source priority"), tr("Choose which lyrics source is tried first"), Icons.Rounded.FormatListNumbered, onClick = onOpenLyricsSourceOrder)
         SwitchRow(tr("Prefer word-synced lyrics"), tr("Try TTML sources first for per-word timing"), settings.preferTtml, Icons.Rounded.Sync)
+        SwitchRow(tr("Auto-scan lyrics files"), tr("Import .lrc and .ttml files next to your songs when the library loads"), settings.autoScanLrc, Icons.Rounded.Subtitles)
         SwitchRow(
             tr("Avoid censored lyrics"),
             tr("Prefer sources without masked words like ****. Clear the lyrics cache to refetch."),

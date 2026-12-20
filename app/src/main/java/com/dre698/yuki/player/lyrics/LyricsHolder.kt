@@ -50,6 +50,11 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
         prefs.edit().apply { if (v == 0) remove("offset_${song.id}") else putInt("offset_${song.id}", v) }.apply()
     }
 
+    /** Imports the lyrics files next to [songs] in the background; [onDone] gets the number imported. */
+    fun scanLocal(songs: List<Song>, onDone: (Int) -> Unit = {}) {
+        scope.launch { onDone(repo.scanLocal(songs)) }
+    }
+
     fun clearAllCache(onDone: () -> Unit = {}) {
         scope.launch {
             repo.clearCache()

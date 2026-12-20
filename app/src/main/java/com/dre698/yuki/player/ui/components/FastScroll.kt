@@ -71,6 +71,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dre698.yuki.player.yuki
+
+/** Whether the draggable scroll handle is shown (Settings > Appearance > Layout). */
+@Composable
+private fun showScrollbar(): Boolean {
+    val show by LocalContext.current.yuki.settings.showScrollbar.flow.collectAsStateWithLifecycle()
+    return show
+}
 
 /** Pixel size of a list: average row height and how far it can scroll, so the handle follows the real scroll offset. */
 private class ListStats(val avg: Float, val max: Float)
@@ -261,6 +271,7 @@ fun FastScrollLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val showBar = showScrollbar()
     val progress by remember(state) {
         derivedStateOf {
             val st = state.stats()
@@ -276,8 +287,8 @@ fun FastScrollLazyColumn(
         derivedStateOf { state.canScrollForward || state.canScrollBackward }
     }
     Box(modifier) {
-        LazyColumn(Modifier.fillMaxSize().then(listModifier), state = state, contentPadding = contentPadding.withScrollbar(enabled), content = content)
-        if (enabled) ScrollThumb(
+        LazyColumn(Modifier.fillMaxSize().then(listModifier), state = state, contentPadding = contentPadding.withScrollbar(enabled && showBar), content = content)
+        if (enabled && showBar) ScrollThumb(
             progress = { progress },
             bottomInset = bottomInset,
             bubble = { f ->
@@ -313,6 +324,7 @@ fun FastScrollLazyGrid(
     content: LazyGridScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val showBar = showScrollbar()
     val progress by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
@@ -330,10 +342,10 @@ fun FastScrollLazyGrid(
     }
     Box(modifier) {
         LazyVerticalGrid(
-            columns, Modifier.fillMaxSize(), state = state, contentPadding = contentPadding.withScrollbar(enabled),
+            columns, Modifier.fillMaxSize(), state = state, contentPadding = contentPadding.withScrollbar(enabled && showBar),
             verticalArrangement = verticalArrangement, horizontalArrangement = horizontalArrangement, content = content,
         )
-        if (enabled) ScrollThumb(
+        if (enabled && showBar) ScrollThumb(
             progress = { progress },
             bottomInset = bottomInset,
             bubble = { f -> bubbleText(f, state.layoutInfo.totalItemsCount, 0, label) },

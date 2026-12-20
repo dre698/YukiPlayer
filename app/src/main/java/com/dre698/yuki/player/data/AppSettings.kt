@@ -82,6 +82,9 @@ class AppSettings(context: Context) {
     /** A smaller floating nav bar and mini player. */
     val compactBars = BoolPref(prefs, "compact_bars", false)
 
+    /** The draggable scroll handle on long lists. */
+    val showScrollbar = BoolPref(prefs, "show_scrollbar", true)
+
     /** Tapping an empty spot of the full player closes it. */
     val tapBackgroundCloses = BoolPref(prefs, "tap_background_closes", false)
 

@@ -1,8 +1,10 @@
 package com.dre698.yuki.player.data
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.util.Base64
 import com.dre698.yuki.player.BuildConfig
 import com.dre698.yuki.player.YukiApp
@@ -45,7 +47,19 @@ enum class BackupSection(val key: String, val label: String, val description: St
 class BackupModule(val section: BackupSection, val count: Int, val sizeBytes: Long, val encrypted: Boolean)
 
 /** What [BackupManager.inspect] found in a file. */
-class BackupInfo(val createdAt: Long, val appVersion: String, val device: String, val modules: List<BackupModule>, val legacy: Boolean = false)
+class BackupInfo(
+    val createdAt: Long,
+    val appVersion: String,
+    val device: String,
+    val modules: List<BackupModule>,
+    val legacy: Boolean = false,
+    /** Format version of the file (the manifest's schema) and the app id that wrote it. */
+    val schema: Int = 0,
+    val appId: String = "",
+)
+
+/** A backup this app wrote earlier, kept in a short list so it can be found and restored again. */
+class BackupRecord(val createdAt: Long, val name: String, val sizeBytes: Long, val sections: List<BackupSection>, val uri: String)
 
 class BackupException(message: String) : Exception(message)
 
@@ -84,11 +98,12 @@ class BackupManager(private val app: YukiApp) {
             onProgress((i + 1f) / (ordered.size + 1))
         }
 
+        val created = System.currentTimeMillis()
         val manifest = JSONObject()
             .put("schema", SCHEMA)
             .put("app", BuildConfig.APPLICATION_ID)
             .put("version", BuildConfig.VERSION_NAME)
-            .put("created", System.currentTimeMillis())
+            .put("created", created)
             .put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
         if (secret) manifest.put("kdf", JSONObject().put("salt", Base64.encodeToString(salt, Base64.NO_WRAP)).put("iter", ITERATIONS))
         val modules = JSONObject()
@@ -118,7 +133,59 @@ class BackupManager(private val app: YukiApp) {
                 }
             }
         }
+        runCatching { record(uri, ordered, created) }
         onProgress(1f)
+    }
+
+    /** The most recent backups this app wrote, newest first. */
+    fun history(): List<BackupRecord> {
+        val arr = runCatching { JSONArray(prefs(HISTORY_PREFS).getString("items", "[]")) }.getOrDefault(JSONArray())
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.getJSONObject(i)
+                val keys = o.getJSONArray("k")
+                BackupRecord(
+                    o.getLong("t"), o.getString("n"), o.optLong("s"),
+                    (0 until keys.length()).mapNotNull { BackupSection.fromKey(keys.getString(it)) },
+                    o.getString("u"),
+                )
+            }.getOrNull()
+        }
+    }
+
+    /** Takes one file out of the list (for example when it was deleted). The file itself is not touched. */
+    fun forget(uri: String) {
+        val kept = history().filter { it.uri != uri }
+        save(kept)
+    }
+
+    fun clearHistory() = save(emptyList())
+
+    private fun save(list: List<BackupRecord>) {
+        val arr = JSONArray()
+        list.forEach { r ->
+            arr.put(JSONObject().put("t", r.createdAt).put("n", r.name).put("s", r.sizeBytes).put("u", r.uri)
+                .put("k", JSONArray(r.sections.map { it.key })))
+        }
+        prefs(HISTORY_PREFS).edit().putString("items", arr.toString()).apply()
+    }
+
+    /** Remembers a finished backup. Only names, never the data: the list holds no secrets. */
+    private fun record(uri: Uri, sections: List<BackupSection>, created: Long) {
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "backup.zip"
+        var size = 0L
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                c.getString(0)?.let { name = it }
+                if (!c.isNull(1)) size = c.getLong(1)
+            }
+        }
+        // Lets the file be opened again later for a restore; not every provider allows it.
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        val others = history().filter { it.uri != uri.toString() }
+        save((listOf(BackupRecord(created, name, size, sections, uri.toString())) + others).take(MAX_HISTORY))
     }
 
     /** Reads what a backup holds without changing anything. */
@@ -136,7 +203,7 @@ class BackupManager(private val app: YukiApp) {
             val o = mods.getJSONObject(k)
             BackupModule(s, o.optInt("count"), o.optLong("size"), o.optBoolean("enc"))
         }.sortedBy { it.section.ordinal }.toList()
-        BackupInfo(m.optLong("created"), m.optString("version"), m.optString("device"), list)
+        BackupInfo(m.optLong("created"), m.optString("version"), m.optString("device"), list, schema = m.optInt("schema"), appId = m.optString("app"))
     }
 
     /**
@@ -448,6 +515,8 @@ class BackupManager(private val app: YukiApp) {
         const val LYRICS_PREFS = "yuki_lyrics"
         const val SEARCH_PREFS = "yt_search_history"
         const val ADDON_PREFS = "yuki_addons"
+        const val HISTORY_PREFS = "yuki_backup_history"
+        const val MAX_HISTORY = 5
         val LYRIC_DIRS = listOf("manual", "cache", "roman", "trans")
         val SAFE_NAME = Regex("^-?\\d+([._][A-Za-z0-9._-]+)?$")
     }

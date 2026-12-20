@@ -245,6 +245,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
+    Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.RestartAlt, "Reset settings", "Back to the defaults. The app restarts."),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.SystemUpdate, "Check for updates", "Looks for a new version when the app opens"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Update, "Check for updates now", "Shows what changed since your version"),
@@ -779,6 +780,7 @@ private fun BackupPage() {
 
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var history by remember { mutableStateOf(manager.history()) }
 
     // Create
     var showCreate by remember { mutableStateOf(false) }
@@ -791,6 +793,7 @@ private fun BackupPage() {
             val result = runCatching { manager.export(uri, createSections, createPassword.ifEmpty { null }) { progress = it } }
             busy = null
             createPassword = ""
+            history = manager.history()
             Toast.makeText(
                 context,
                 result.exceptionOrNull()?.let { tr(it.message ?: "Backup failed") } ?: tr("Backup saved"),
@@ -804,8 +807,9 @@ private fun BackupPage() {
     var restoreInfo by remember { mutableStateOf<BackupInfo?>(null) }
     var restoreSections by remember { mutableStateOf(emptySet<BackupSection>()) }
     var restorePassword by remember { mutableStateOf("") }
-    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+    // Opens the restore dialog for a file; one from the recent list is dropped from it when it can't be read any more.
+    fun openRestore(uri: Uri, fromHistory: Boolean) {
+        scope.launch {
             runCatching { manager.inspect(uri) }
                 .onSuccess { info ->
                     restoreUri = uri
@@ -813,8 +817,19 @@ private fun BackupPage() {
                     restoreSections = if (info.legacy) setOf(BackupSection.SETTINGS) else info.modules.map { it.section }.toSet()
                     restorePassword = ""
                 }
-                .onFailure { Toast.makeText(context, tr(it.message ?: "Import failed"), Toast.LENGTH_LONG).show() }
+                .onFailure {
+                    if (fromHistory) {
+                        manager.forget(uri.toString())
+                        history = manager.history()
+                        Toast.makeText(context, tr("That backup file is no longer available"), Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, tr(it.message ?: "Import failed"), Toast.LENGTH_LONG).show()
+                    }
+                }
         }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openRestore(uri, fromHistory = false)
     }
 
     var confirmReset by remember { mutableStateOf(false) }
@@ -920,6 +935,12 @@ private fun BackupPage() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        "${tr("Backup format")} ${info.schema} · " +
+                            android.text.format.Formatter.formatShortFileSize(context, info.modules.sumOf { it.sizeBytes }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(8.dp))
                     info.modules.forEach { m ->
                         BackupCheckRow(m.section, m, m.section in restoreSections) { on ->
@@ -964,6 +985,23 @@ private fun BackupPage() {
             restoreLauncher.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "*/*"))
         }
     }
+    if (history.isNotEmpty()) {
+        Section(tr("Recent backups"), footer = tr("Tap one to restore from it. Clearing the list does not delete the files.")) {
+            history.forEach { r ->
+                val whenMade = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.createdAt))
+                val size = if (r.sizeBytes > 0) android.text.format.Formatter.formatShortFileSize(context, r.sizeBytes) else null
+                ActionRow(
+                    r.name,
+                    listOfNotNull(whenMade, size, "${r.sections.size} ${tr("sections")}").joinToString(" · "),
+                    Icons.Rounded.History,
+                ) { openRestore(Uri.parse(r.uri), fromHistory = true) }
+            }
+            ActionRow(tr("Clear recent backups"), tr("Removes the list only, not the files"), icon = Icons.Rounded.DeleteSweep) {
+                manager.clearHistory()
+                history = manager.history()
+            }
+        }
+    }
     Section(tr("Reset")) {
         ActionRow(tr("Reset settings"), tr("Back to the defaults. The app restarts."), icon = Icons.Rounded.RestartAlt, destructive = true) {
             confirmReset = true
@@ -984,6 +1022,7 @@ private fun BackupSection.icon(): ImageVector = when (this) {
 /** A section with a checkbox. In a restore, [module] says how much of it the file holds. */
 @Composable
 private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onChange(!checked) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1001,6 +1040,7 @@ private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checke
             )
             val extra = buildList {
                 if (module != null && module.count > 0) add("${module.count} ${tr("items")}")
+                if (module != null && module.sizeBytes > 0) add(android.text.format.Formatter.formatShortFileSize(context, module.sizeBytes))
                 if (section.secret) add(tr("Needs a password"))
             }
             if (extra.isNotEmpty()) {

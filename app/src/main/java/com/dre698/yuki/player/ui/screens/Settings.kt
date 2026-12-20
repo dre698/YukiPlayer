@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -1597,6 +1598,23 @@ private fun FadePicker(pref: IntPref) {
     }
 }
 
+/** The current value of a slider, in a small capsule beside its title so it never touches the text next to it. */
+@Composable
+private fun ValueChip(text: String) {
+    Text(
+        text,
+        modifier = Modifier
+            .padding(start = 12.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        maxLines = 1,
+    )
+}
+
 /** 0 to 10: from the most vivid color of the cover to the one closest to how the cover really looks. */
 @Composable
 private fun ColorAccuracyPicker(pref: IntPref) {
@@ -1606,11 +1624,11 @@ private fun ColorAccuracyPicker(pref: IntPref) {
             Box(Modifier.weight(1f)) {
                 RowHeader(Icons.Rounded.Tune, tr("Color accuracy"), tr("How closely the player colors follow the cover"))
             }
-            Text(if (level == 0) tr("Default") else "$level/$MaxColorAccuracy", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            ValueChip(if (level == 0) tr("Default") else "$level/$MaxColorAccuracy")
         }
         Slider(
             value = level.toFloat(),
-            onValueChange = { v -> v.toInt().let { if (it != level) pref.set(it) } },
+            onValueChange = { v -> v.roundToInt().let { if (it != level) pref.set(it) } },
             valueRange = 0f..MaxColorAccuracy.toFloat(),
             steps = MaxColorAccuracy - 1,
         )
@@ -1650,13 +1668,12 @@ private fun NavBarCornerPicker(pref: IntPref, compactPref: BoolPref) {
             Box(Modifier.weight(1f)) {
                 RowHeader(Icons.Rounded.RoundedCorner, tr("Bar corner radius"), tr("Match the nav bar and mini player to your screen corners"))
             }
-            Text("${value}dp", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            ValueChip("${value}dp")
         }
         Slider(
             value = value.toFloat(),
-            onValueChange = { v -> v.toInt().let { if (it != value) pref.set(it) } },
+            onValueChange = { v -> v.roundToInt().let { if (it != value) pref.set(it) } },
             valueRange = 0f..MaxNavBarCorner.toFloat(),
-            steps = MaxNavBarCorner - 1,
         )
         if (stored >= 0) {
             TextButton(onClick = { pref.set(-1) }) { Text(tr("Reset")) }

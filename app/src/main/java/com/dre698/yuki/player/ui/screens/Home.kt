@@ -177,8 +177,8 @@ fun HomeTab(
             if (dailyMix.isNotEmpty()) {
                 item(key = "daily") {
                     Column {
-                        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SectionTitle(tr("Daily mix"), Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle(tr("Daily mix"), Modifier.weight(1f), bottom = 0.dp)
                             TextButton(onClick = onOpenDailyMix) { Text(tr("See all")) }
                             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { actions.onPlay(dailyMix, 0) }, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null)
@@ -212,10 +212,10 @@ private fun SectionHeader(text: String, onMore: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+private fun SectionTitle(text: String, modifier: Modifier = Modifier, bottom: Dp = 12.dp) {
     Text(
         text,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, bottom = bottom),
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
     )

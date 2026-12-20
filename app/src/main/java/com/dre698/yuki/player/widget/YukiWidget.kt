@@ -69,7 +69,7 @@ class YukiWidgetReceiver : GlanceAppWidgetReceiver() {
 private fun WidgetUi(state: WidgetState, size: DpSize) {
     val colors = state.colors
     val baseModifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())
-    val background = colors.background
+    val background = colors.surface
     val tapToOpen = tr("Tap to open")
 
     Box(GlanceModifier.fillMaxSize()) {

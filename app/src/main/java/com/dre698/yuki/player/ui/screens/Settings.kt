@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
@@ -192,6 +193,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Subtitles, "Lyrics preview", "Show the current line above the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Visibility, "Keep screen on", "While lyrics are open"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Headphones, "Pause on unplug", "Pause when headphones are unplugged or Bluetooth disconnects"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.History, "Show queue history", "Show the songs already played above the current one in the queue"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.BatteryFull, "Battery optimization", "Stop Android from limiting playback in the background"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
@@ -503,6 +505,9 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
                 }
             }
         }
+    }
+    Section(tr("Queue")) {
+        SwitchRow(tr("Show queue history"), tr("Show the songs already played above the current one in the queue"), settings.showQueueHistory, Icons.Rounded.History)
     }
     Section(tr("Volume")) {
         SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.Rounded.VolumeUp)

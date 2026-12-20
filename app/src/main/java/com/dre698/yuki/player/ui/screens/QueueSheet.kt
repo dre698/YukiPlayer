@@ -236,7 +236,8 @@ internal fun QueueSheet(state: QueueSheetState, onSongInfo: (Song) -> Unit) {
         }
     }
     val cur = items.indexOfFirst { it.entry.window == index }
-    val played = if (cur > 0) items.subList(0, cur) else emptyList()
+    val showHistory by app.settings.showQueueHistory.flow.collectAsStateWithLifecycle()
+    val played = if (showHistory && cur > 0) items.subList(0, cur) else emptyList()
     val upcoming = if (cur >= 0) items.subList(cur + 1, items.size) else items
     val total = entries.sumOf { it.song.durationMs }
 

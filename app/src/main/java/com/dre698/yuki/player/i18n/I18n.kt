@@ -375,6 +375,8 @@ object I18n {
         "Up next" to "Berikutnya",
         "Next up" to "Berikutnya",
         "Played" to "Sudah diputar",
+        "Show queue history" to "Tampilkan riwayat antrean",
+        "Show the songs already played above the current one in the queue" to "Tampilkan lagu yang sudah diputar di atas lagu yang sedang diputar di antrean",
         "Remove from queue" to "Hapus dari antrean",
         "The queue is empty" to "Antrean kosong",
         "Locate current song" to "Cari lagu yang diputar",

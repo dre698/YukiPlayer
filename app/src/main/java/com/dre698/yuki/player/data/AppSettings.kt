@@ -84,6 +84,9 @@ class AppSettings(context: Context) {
     /** Long titles scroll (marquee) instead of being cut off with an ellipsis. */
     val marqueeText = BoolPref(prefs, "marquee_text", true)
 
+    /** Shows the songs that already played above the current one in the queue. */
+    val showQueueHistory = BoolPref(prefs, "show_queue_history", true)
+
     /** Pause when headphones are unplugged or the Bluetooth device disconnects. */
     val pauseOnUnplug = BoolPref(prefs, "pause_on_unplug", true)
     /** Play again when headphones or Bluetooth reconnect after a pause caused by unplugging. */

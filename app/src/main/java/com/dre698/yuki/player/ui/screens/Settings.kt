@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.net.Uri
 import android.os.Looper
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
@@ -190,6 +192,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Subtitles, "Lyrics preview", "Show the current line above the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Visibility, "Keep screen on", "While lyrics are open"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Headphones, "Pause on unplug", "Pause when headphones are unplugged or Bluetooth disconnects"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.BatteryFull, "Battery optimization", "Stop Android from limiting playback in the background"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.SwapHoriz, "Fade between songs", "Fade out the end of a song and fade in the next"),
@@ -473,12 +476,33 @@ private fun PlayerPage() {
 
 @Composable
 private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
-    val settings = LocalContext.current.yuki.settings
+    val context = LocalContext.current
+    val settings = context.yuki.settings
+    var unrestricted by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
+    val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        unrestricted = isIgnoringBatteryOptimizations(context)
+        if (unrestricted) Toast.makeText(context, tr("Battery optimization disabled"), Toast.LENGTH_SHORT).show()
+    }
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
         SwitchRow(tr("Resume on reconnect"), tr("Play again when headphones or Bluetooth reconnect after pausing on unplug"), settings.resumeOnReconnect, Icons.Rounded.PlayCircle)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
         SwitchRow(tr("Keep playing after close"), tr("Keep music playing when the app is swiped away from recents"), settings.keepPlayingOnClose, Icons.Rounded.PlayCircle)
+        ActionRow(
+            tr("Battery optimization"),
+            tr(if (unrestricted) "Already disabled, playback is not limited in the background" else "Stop Android from limiting playback in the background"),
+            Icons.Rounded.BatteryFull,
+        ) {
+            if (unrestricted) {
+                Toast.makeText(context, tr("Battery optimization is already disabled"), Toast.LENGTH_SHORT).show()
+            } else {
+                val request = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                runCatching { batteryLauncher.launch(request) }.onFailure {
+                    runCatching { batteryLauncher.launch(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+            }
+        }
     }
     Section(tr("Volume")) {
         SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.Rounded.VolumeUp)
@@ -996,6 +1020,9 @@ private fun SwitchRow(title: String, subtitle: String, pref: BoolPref, icon: Ima
         ExpressiveSwitch(checked) { pref.set(it) }
     }
 }
+
+private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
+    (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
 
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {

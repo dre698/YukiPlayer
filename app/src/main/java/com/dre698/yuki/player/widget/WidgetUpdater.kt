@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 object WidgetUpdater {
 
     suspend fun updateAll(context: Context) {
+        runCatching { WidgetStore.refresh(context) }
         runCatching { YukiWidget().updateAll(context) }
         runCatching { BarWidget4x1().updateAll(context) }
         runCatching { ControlWidget4x2().updateAll(context) }

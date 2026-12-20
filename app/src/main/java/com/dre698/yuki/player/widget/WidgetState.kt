@@ -18,6 +18,10 @@ import com.dre698.yuki.player.ui.theme.paletteStyleOf
 import com.dre698.yuki.player.ui.theme.toGrayscale
 import com.dre698.yuki.player.yuki
 import com.materialkolor.PaletteStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 
@@ -129,4 +133,18 @@ internal suspend fun loadWidgetState(context: Context, artPx: Int): WidgetState 
         queue = queue,
         colors = paletteFor(context, song),
     )
+}
+
+/**
+ * The state every widget draws from. Glance keeps a widget's session alive for a while after an update and does not
+ * call provideGlance again during that time, so the widgets read this flow inside their composition instead.
+ */
+internal object WidgetStore {
+    private val _state = MutableStateFlow<WidgetState?>(null)
+    val state: StateFlow<WidgetState?> = _state
+    private val lock = Mutex()
+
+    suspend fun refresh(context: Context) = lock.withLock {
+        _state.value = loadWidgetState(context, 256)
+    }
 }

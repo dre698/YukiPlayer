@@ -1,6 +1,8 @@
 package com.dre698.yuki.player.widget
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -35,8 +37,11 @@ class GridWidget2x2 : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val state = loadWidgetState(context, 256)
-        provideContent { Content(state) }
+        WidgetStore.refresh(context)
+        provideContent {
+            val state by WidgetStore.state.collectAsState()
+            state?.let { Content(it) }
+        }
     }
 }
 

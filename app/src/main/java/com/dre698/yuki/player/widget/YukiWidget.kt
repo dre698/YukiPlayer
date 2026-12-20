@@ -1,6 +1,8 @@
 package com.dre698.yuki.player.widget
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -56,8 +58,11 @@ class YukiWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val state = loadWidgetState(context, 256)
-        provideContent { WidgetUi(state, LocalSize.current) }
+        WidgetStore.refresh(context)
+        provideContent {
+            val state by WidgetStore.state.collectAsState()
+            state?.let { WidgetUi(it, LocalSize.current) }
+        }
     }
 }
 

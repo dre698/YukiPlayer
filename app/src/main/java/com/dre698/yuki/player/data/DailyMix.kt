@@ -24,6 +24,12 @@ object DailyMix {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("yuki_daily_mix", Context.MODE_PRIVATE)
 
+    /** Keeps [songs] as the mix of [day], for example after the AI refined it. */
+    fun override(context: Context, day: Long, songs: List<Song>) {
+        prefs(context).edit().putLong("day", day).putString("ids", songs.joinToString(",") { it.id.toString() }).apply()
+        version++
+    }
+
     /** Throws away today's mix and builds a different one; it is kept for the rest of the day again. */
     fun regenerate(context: Context) {
         val prefs = prefs(context)

@@ -69,6 +69,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Favorite
@@ -114,6 +115,7 @@ import com.dre698.yuki.player.data.Folder
 import com.dre698.yuki.player.data.Genre
 import com.dre698.yuki.player.data.Playlist
 import com.dre698.yuki.player.data.Song
+import com.dre698.yuki.player.yuki
 import com.dre698.yuki.player.data.formatTime
 import com.dre698.yuki.player.data.rememberSongArt
 import com.dre698.yuki.player.ui.components.ArtistAvatar
@@ -702,13 +704,21 @@ fun PlaylistsTab(
     songsById: Map<Long, Song> = emptyMap(),
 ) {
     var creating by remember { mutableStateOf(false) }
+    var aiCreating by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         if (compact) CompactHeader("${playlists.size} ${tr("playlists")}") { SortButton(Sorts.playlists, sort, onSort) }
         else ScreenHeader(tr("Playlists"), "${playlists.size} ${tr("playlists")}", trailing = { SortButton(Sorts.playlists, sort, onSort) })
-        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { creating = true }, modifier = Modifier.padding(horizontal = 12.dp).height(56.dp)) {
-            Icon(Icons.Rounded.Add, null)
-            Spacer(Modifier.width(8.dp))
-            Text(tr("New playlist"))
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { creating = true }, modifier = Modifier.height(56.dp)) {
+                Icon(Icons.Rounded.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("New playlist"))
+            }
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { aiCreating = true }, modifier = Modifier.height(56.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Create with AI"))
+            }
         }
         Spacer(Modifier.height(12.dp))
         FastScrollLazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding), bottomInset = bottomPadding) {
@@ -746,6 +756,23 @@ fun PlaylistsTab(
         }
     }
     if (creating) NewPlaylistDialog(onDismiss = { creating = false }, onCreate = { creating = false; onCreate(it) })
+    if (aiCreating) {
+        val app = LocalContext.current.yuki
+        AiPickDialog(
+            title = tr("Create with AI"),
+            hint = tr("Describe the playlist and the AI picks songs from your library, for example: calm songs for a rainy evening."),
+            confirmLabel = tr("Create"),
+            kind = "playlist",
+            pool = remember(songsById) { songsById.values.toList() },
+            keepFirst = 0,
+            min = 10,
+            max = 40,
+            onDismiss = { aiCreating = false },
+        ) { prompt, songs ->
+            aiCreating = false
+            onOpen(app.playlists.create("AI: " + prompt.take(40), songs.map { it.id }))
+        }
+    }
 }
 
 @Composable
@@ -760,6 +787,8 @@ fun DetailScreen(
     onBack: () -> Unit,
     onRemove: ((Song) -> Unit)? = null,
     hero: (@Composable () -> Unit)? = null,
+    /** Extra buttons after Play and Shuffle. */
+    extraActions: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -784,6 +813,7 @@ fun DetailScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Shuffle"))
             }
+            extraActions?.invoke()
         }
         Spacer(Modifier.height(8.dp))
         SongList(

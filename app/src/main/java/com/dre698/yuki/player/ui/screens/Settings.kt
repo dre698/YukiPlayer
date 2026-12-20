@@ -839,7 +839,13 @@ private fun AiStyleSection() {
     }
 }
 
-/** Tokens the AI translation has spent and its latest requests, as the provider reported them. */
+private fun aiKindLabel(kind: String) = when (kind) {
+    "playlist" -> "AI playlist"
+    "daily_mix" -> "Daily mix refine"
+    else -> "Lyrics translation"
+}
+
+/** Tokens the AI has spent and its latest requests, as the provider reported them. */
 @Composable
 private fun AiUsageSection() {
     val totals by AiUsage.totals.collectAsStateWithLifecycle()
@@ -888,7 +894,7 @@ private fun AiUsageSection() {
                     name,
                     if (c.ok) {
                         buildString {
-                            append(whenMade).append(" · ").append(tr("Lyrics translation"))
+                            append(whenMade).append(" · ").append(tr(aiKindLabel(c.kind)))
                             append(" · ").append(tr("In")).append(' ').append(numbers.format(c.promptTokens))
                             append(" · ").append(tr("Out")).append(' ').append(numbers.format(c.outputTokens))
                             if (c.thoughtTokens > 0) append(" · ").append(tr("Thinking")).append(' ').append(numbers.format(c.thoughtTokens))

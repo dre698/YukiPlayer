@@ -17,8 +17,8 @@ class PlaylistStore(context: Context) {
     /** Reads the file again, after a restore wrote it. */
     fun reload() { _playlists.value = load() }
 
-    fun create(name: String): Playlist {
-        val p = Playlist(UUID.randomUUID().toString(), name.trim().ifEmpty { "Playlist" }, emptyList())
+    fun create(name: String, songIds: List<Long> = emptyList()): Playlist {
+        val p = Playlist(UUID.randomUUID().toString(), name.trim().ifEmpty { "Playlist" }, songIds.distinct())
         update(_playlists.value + p)
         return p
     }

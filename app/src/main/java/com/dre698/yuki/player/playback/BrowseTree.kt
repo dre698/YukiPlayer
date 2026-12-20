@@ -29,6 +29,7 @@ class BrowseTree(private val app: YukiApp) {
             folder(PLAYLISTS, tr("Playlists")),
         )
         parent == ALBUMS -> songs.groupBy { it.albumId }.values
+            .filter { it.size >= app.settings.minTracksPerAlbum.flow.value }
             .map { it.first() }
             .sortedBy { it.album.lowercase() }
             .map { folder("$ALBUM_PREFIX${it.albumId}", it.album, it.artist, art = artOf(it)) }

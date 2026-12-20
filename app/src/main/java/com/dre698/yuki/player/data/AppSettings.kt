@@ -132,6 +132,9 @@ class AppSettings(context: Context) {
     /** Songs shorter than this many seconds are hidden from the library (notification sounds, voice notes); 0 shows everything. */
     val minSongSeconds = IntPref(prefs, "min_song_seconds", 15)
 
+    /** Albums with fewer songs than this are left out of the album lists; 1 shows every album. */
+    val minTracksPerAlbum = IntPref(prefs, "min_tracks_per_album", 1)
+
     /** Palette style of the cover colors: tonal_spot, vibrant, expressive or fruit_salad. */
     val albumPalette = StringPref(prefs, "album_palette", "tonal_spot")
 

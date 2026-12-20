@@ -186,6 +186,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show in the player"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.FolderOff, "Excluded folders", "Hide songs from chosen folders"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Face, "Artist photos", "Download photos from Deezer"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Minimum songs per album", "Hide albums with fewer songs than this from the album lists. The songs stay in your library"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.DeleteSweep, "Clear artist photos", "Removes downloaded photos"),
@@ -448,6 +449,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     }
     Section(tr("Filtering")) {
         MinDurationPicker(settings.minSongSeconds)
+        MinTracksPicker(settings.minTracksPerAlbum)
     }
     Section(tr("Artists")) {
         SwitchRow(tr("Artist photos"), tr("Download photos from Deezer"), settings.artistPhotos, Icons.Rounded.Face)
@@ -1051,6 +1053,23 @@ private fun MinDurationPicker(pref: IntPref) {
         ChoiceGroup(listOf(0, 10, 15, 30, 60, 120).map { it to if (it == 0) tr("Off") else "${it}s" }, seconds) { pref.set(it) }
         Text(
             tr("Hide songs shorter than this, like notification sounds and voice notes"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Hides albums with fewer songs than the chosen number, such as lone singles. */
+@Composable
+private fun MinTracksPicker(pref: IntPref) {
+    val tracks by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Album, tr("Minimum songs per album"), null)
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(listOf(1, 2, 3, 4, 5).map { it to if (it == 1) tr("Off") else "$it" }, tracks) { pref.set(it) }
+        Text(
+            tr("Hide albums with fewer songs than this from the album lists. The songs stay in your library"),
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

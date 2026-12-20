@@ -377,6 +377,8 @@ object I18n {
         "Played" to "Sudah diputar",
         "Filtering" to "Penyaringan",
         "Minimum song length" to "Durasi lagu minimum",
+        "Minimum songs per album" to "Jumlah lagu minimum per album",
+        "Hide albums with fewer songs than this from the album lists. The songs stay in your library" to "Sembunyikan album yang lagunya lebih sedikit dari ini dari daftar album. Lagunya tetap ada di library",
         "Hide songs shorter than this, like notification sounds and voice notes" to "Sembunyikan lagu yang lebih pendek dari ini, seperti suara notifikasi dan pesan suara",
         "Remember shuffle" to "Ingat shuffle",
         "Keep shuffle and its order after the app is closed" to "Pertahankan shuffle dan urutannya setelah app ditutup",

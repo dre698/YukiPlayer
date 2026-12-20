@@ -426,8 +426,10 @@ private fun MainContent() {
     var tagTarget by remember { mutableStateOf<Song?>(null) }
     var infoTarget by remember { mutableStateOf<InfoTarget?>(null) }
 
-    val albums = remember(songs) {
+    val minTracks by app.settings.minTracksPerAlbum.flow.collectAsStateWithLifecycle()
+    val albums = remember(songs, minTracks) {
         songs.groupBy { it.albumId }
+            .filterValues { it.size >= minTracks }
             .map { (id, list) -> Album(id, list.first().album, list.first().artist, list.sortedBy { it.trackNo }) }
             .sortedBy { it.name.lowercase() }
     }

@@ -256,6 +256,8 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteForever, "Reset imported lyrics", "Removes every lyric you imported, kept or auto-scanned"),
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
     Hit(SettingsCategory.AI, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Brush, "Translation style", "Natural, literal, poetic, casual or your own instruction"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Tune, "Safe token mode", "Shorter instructions and at most 200 lines per song"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
@@ -787,7 +789,54 @@ private fun AiPage() {
             }
         }
     }
+    AiStyleSection()
     AiUsageSection()
+}
+
+/** How the AI words its translation, and a mode that spends fewer tokens. Only shown while AI translation is on. */
+@Composable
+private fun AiStyleSection() {
+    val settings = LocalContext.current.yuki.settings
+    val useAi by settings.useAiTranslation.flow.collectAsStateWithLifecycle()
+    if (!useAi) return
+    val style by settings.aiPromptStyle.flow.collectAsStateWithLifecycle()
+    val safe by settings.aiSafeTokens.flow.collectAsStateWithLifecycle()
+    Section(
+        tr("Translation style"),
+        footer = tr("Only the wording changes. The rules that keep every translation matched to its line always stay."),
+    ) {
+        Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            ChoiceGroup(
+                listOf("natural" to tr("Natural"), "literal" to tr("Literal"), "poetic" to tr("Poetic"), "casual" to tr("Casual"), "custom" to tr("Custom")),
+                style,
+                perRow = 3,
+            ) { settings.aiPromptStyle.set(it) }
+            Text(
+                tr(
+                    when (style) {
+                        "literal" -> "Stays close to the wording of each line, even if it sounds less natural."
+                        "poetic" -> "Keeps imagery, rhythm and emotion over word-for-word accuracy."
+                        "casual" -> "Everyday spoken language, the way a native speaker would say it."
+                        "custom" -> "Your own instruction, for example: keep honorifics and translate names."
+                        else -> "Translates the meaning naturally and keeps the tone of the song."
+                    },
+                ),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (style == "custom") {
+                Spacer(Modifier.padding(top = 8.dp))
+                PrefTextField(tr("Your instruction"), settings.aiCustomStyle)
+            }
+        }
+        SwitchRow(
+            tr("Safe token mode"),
+            if (safe) tr("On: shorter instructions and at most 200 lines per song") else tr("Off: full instructions and every line"),
+            settings.aiSafeTokens,
+            Icons.Rounded.Tune,
+        )
+    }
 }
 
 /** Tokens the AI translation has spent and its latest requests, as the provider reported them. */

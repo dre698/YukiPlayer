@@ -263,7 +263,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
     internal fun engineLabel(ai: AiConfig? = aiConfig()): String = if (ai != null) "AI · ${ai.model}" else GOOGLE
 
     /** Cache tag per engine and model, so a saved translation is never credited to another one. */
-    private fun cacheTag(ai: AiConfig?) = if (ai != null) "ai2_" + ai.model.replace(Regex("[^A-Za-z0-9._-]"), "_") else "g"
+    private fun cacheTag(ai: AiConfig?) = if (ai != null) "ai2_" + ai.model.replace(Regex("[^A-Za-z0-9._-]"), "_") + ai.styleTag else "g"
 
     private fun transFile(song: Song, lang: String, tag: String) = File(transDir, "${song.id}_${lang}_$tag.json")
 
@@ -347,7 +347,8 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
                 saveKnown(file, mapOf(SAME_LANGUAGE to ""))
                 return TranslateResult.SameLanguage
             }
-            missing.forEachIndexed { i, t -> known[t] = out[i].takeUnless { it.equals(t, ignoreCase = true) }.orEmpty() }
+            // In safe token mode only the first lines were sent; the rest stay unknown so they can be translated later.
+            out.forEachIndexed { i, text -> known[missing[i]] = text.takeUnless { it.equals(missing[i], ignoreCase = true) }.orEmpty() }
             saveKnown(file, known)
         }
         return collect(known, lyrics, idx, engineLabel(ai))

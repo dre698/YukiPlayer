@@ -72,6 +72,11 @@ class AppSettings(context: Context) {
     val aiApiKey = StringPref(prefs, "ai_api_key", "")
     val aiModel = StringPref(prefs, "ai_model", "")
     val aiBaseUrl = StringPref(prefs, "ai_base_url", "https://api.openai.com/v1")
+    /** How the AI translates: "natural", "literal", "poetic", "casual" or "custom" (then [aiCustomStyle] is the instruction). */
+    val aiPromptStyle = StringPref(prefs, "ai_prompt_style", "natural")
+    val aiCustomStyle = StringPref(prefs, "ai_custom_style", "")
+    /** Shorter instructions and a cap on the lines sent per song, to spend fewer tokens. */
+    val aiSafeTokens = BoolPref(prefs, "ai_safe_tokens", false)
 
     /** "system", "light" or "dark". */
     val themeMode = StringPref(prefs, "theme_mode", "system")

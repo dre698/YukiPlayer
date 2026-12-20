@@ -2,7 +2,7 @@
 
 <br/>
 
-<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Yuki Player icon" width="160" />
+<img src="assets/icon.svg" alt="Yuki Player icon" width="160" />
 
 # Yuki Player
 

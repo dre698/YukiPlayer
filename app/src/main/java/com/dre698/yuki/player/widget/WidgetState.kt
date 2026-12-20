@@ -42,7 +42,7 @@ class WidgetState(
  * Built from the cover of the playing song the same way PixelPlayer does it, and from the app theme
  * when there is no cover color.
  */
-class WidgetPalette(light: ColorScheme, dark: ColorScheme) {
+class WidgetPalette(private val light: ColorScheme, private val dark: ColorScheme) {
     private fun pick(role: (ColorScheme) -> Color) = ColorProvider(day = role(light), night = role(dark))
 
     // Roles the Bar, Control and Grid widgets use (PixelPlayer's getWidgetColors).

@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.dre698.yuki.player.ui.theme.AlbumTheme
 import com.dre698.yuki.player.ui.screens.ArtistSeparatorsScreen
 import com.dre698.yuki.player.ui.screens.EqualizerScreen
+import com.dre698.yuki.player.ui.screens.DeviceCapabilitiesScreen
 import com.dre698.yuki.player.ui.screens.ExcludedFoldersScreen
 import com.dre698.yuki.player.ui.screens.LyricsSourceOrderScreen
 import com.dre698.yuki.player.ui.screens.YtAlbumScreen
@@ -189,6 +190,7 @@ private sealed interface Detail {
     data object LyricsSourceOrder : Detail
     data object Equalizer : Detail
     data object StreamingSources : Detail
+    data object DeviceCapabilities : Detail
     /** The YouTube pages remember the page they were opened from, so back from an album returns to its artist. */
     data class OfYt(val id: String, val title: String, val from: Detail? = null) : Detail
     data class OfYtAlbum(val id: String, val title: String, val from: Detail? = null) : Detail
@@ -200,7 +202,7 @@ private val Detail?.depth: Int
     get() = when (this) {
         null -> 0
         is Detail.SettingsPage -> 2
-        Detail.ArtistSeparators, Detail.ExcludedFolders, Detail.LyricsSourceOrder, Detail.Equalizer, Detail.StreamingSources -> 3
+        Detail.ArtistSeparators, Detail.ExcludedFolders, Detail.LyricsSourceOrder, Detail.Equalizer, Detail.StreamingSources, Detail.DeviceCapabilities -> 3
         is Detail.OfYt -> 1 + from.depth
         is Detail.OfYtAlbum -> 1 + from.depth
         is Detail.OfYtArtist -> 1 + from.depth
@@ -217,6 +219,7 @@ private val Detail?.parent: Detail?
         Detail.LyricsSourceOrder -> Detail.SettingsPage(SettingsCategory.LYRICS)
         Detail.Equalizer -> Detail.SettingsPage(SettingsCategory.PLAYBACK)
         Detail.StreamingSources -> Detail.SettingsPage(SettingsCategory.STREAMING)
+        Detail.DeviceCapabilities -> Detail.SettingsPage(SettingsCategory.ABOUT)
         else -> null
     }
 
@@ -628,6 +631,7 @@ private fun MainContent() {
                     onOpenLyricsSourceOrder = { detail = Detail.LyricsSourceOrder },
                     onOpenEqualizer = { detail = Detail.Equalizer },
                     onOpenStreamingSources = { detail = Detail.StreamingSources },
+                    onOpenDeviceCapabilities = { detail = Detail.DeviceCapabilities },
                     onBack = { detail = Detail.Settings },
                 )
                 d is Detail.ArtistSeparators -> ArtistSeparatorsScreen(bottomPadding) { detail = d.parent }
@@ -635,6 +639,7 @@ private fun MainContent() {
                 d is Detail.LyricsSourceOrder -> LyricsSourceOrderScreen(bottomPadding) { detail = d.parent }
                 d is Detail.Equalizer -> EqualizerScreen(bottomPadding) { detail = d.parent }
                 d is Detail.StreamingSources -> StreamingSourcesScreen(bottomPadding) { detail = d.parent }
+                d is Detail.DeviceCapabilities -> DeviceCapabilitiesScreen(bottomPadding) { detail = d.parent }
                 d is Detail.OfPlaylist -> {
                     val p = playlists.firstOrNull { it.id == d.id }
                     val remoteById = app.yt.remote.all().associateBy { it.id }

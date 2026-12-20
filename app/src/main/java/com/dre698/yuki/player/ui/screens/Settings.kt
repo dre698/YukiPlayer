@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
@@ -247,6 +248,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.BACKUP, Icons.Rounded.RestartAlt, "Reset settings", "Back to the defaults. The app restarts."),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.SystemUpdate, "Check for updates", "Looks for a new version when the app opens"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Update, "Check for updates now", "Shows what changed since your version"),
+    Hit(SettingsCategory.ABOUT, Icons.Rounded.Memory, "Device capabilities", "Audio output, decoders and memory of this phone"),
 )
 
 private fun Hit.matches(q: String): Boolean =
@@ -359,6 +361,7 @@ fun SettingsCategoryScreen(
     onOpenLyricsSourceOrder: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenStreamingSources: () -> Unit,
+    onOpenDeviceCapabilities: () -> Unit,
     onBack: () -> Unit,
 ) {
     CollapsingPage(tr(category.title), onBack) {
@@ -373,7 +376,7 @@ fun SettingsCategoryScreen(
                 SettingsCategory.LYRICS -> LyricsPage(onOpenLyricsSourceOrder)
                 SettingsCategory.AI -> AiPage()
                 SettingsCategory.BACKUP -> BackupPage()
-                SettingsCategory.ABOUT -> AboutPage()
+                SettingsCategory.ABOUT -> AboutPage(onOpenDeviceCapabilities)
             }
             Spacer(Modifier.padding(bottom = bottomPadding))
         }
@@ -1012,7 +1015,7 @@ private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checke
 }
 
 @Composable
-private fun AboutPage() {
+private fun AboutPage(onOpenDeviceCapabilities: () -> Unit) {
     val app = LocalContext.current.yuki
     val s = MaterialTheme.colorScheme
     Row(
@@ -1038,6 +1041,9 @@ private fun AboutPage() {
     Section(tr("Updates")) {
         SwitchRow(tr("Check for updates"), tr("Looks for a new version when the app opens"), app.settings.autoUpdateCheck, Icons.Rounded.SystemUpdate)
         ActionRow(tr("Check for updates now"), tr("Shows what changed since your version"), icon = Icons.Rounded.Update) { app.updater.check(manual = true) }
+    }
+    Section(tr("Diagnostics")) {
+        ActionRow(tr("Device capabilities"), tr("Audio output, decoders and memory of this phone"), Icons.Rounded.Memory, onClick = onOpenDeviceCapabilities)
     }
 }
 

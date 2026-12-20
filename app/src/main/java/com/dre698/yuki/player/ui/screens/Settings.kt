@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
@@ -475,6 +476,24 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
+    }
+    Section(tr("Volume")) {
+        SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.Rounded.VolumeUp)
+        val replayGain by settings.replayGain.flow.collectAsStateWithLifecycle()
+        AnimatedVisibility(replayGain) {
+            val mode by settings.replayGainMode.flow.collectAsStateWithLifecycle()
+            Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                RowHeader(Icons.Rounded.Album, tr("ReplayGain mode"), null)
+                Spacer(Modifier.padding(top = 8.dp))
+                ChoiceGroup(listOf("track" to tr("Track"), "album" to tr("Album")), mode) { settings.replayGainMode.set(it) }
+                Text(
+                    tr("Album mode keeps the loudness differences between the songs of an album"),
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
     Section(tr("Transition")) {
         FadePicker(settings.crossfadeSec)

@@ -88,6 +88,10 @@ class AppSettings(context: Context) {
     val pauseOnUnplug = BoolPref(prefs, "pause_on_unplug", true)
     val skipSilence = BoolPref(prefs, "skip_silence", false)
 
+    /** Even out song volume with the ReplayGain tags in the files; [replayGainMode] is "track" or "album". */
+    val replayGain = BoolPref(prefs, "replay_gain", false)
+    val replayGainMode = StringPref(prefs, "replay_gain_mode", "track")
+
     /** Seconds a song fades out at its end and the next one fades in at its start; 0 is off (plain gapless). */
     val crossfadeSec = IntPref(prefs, "crossfade_sec", 0)
 

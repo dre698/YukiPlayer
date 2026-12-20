@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import com.dre698.yuki.player.YukiApp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -46,6 +48,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
     private val equalizer = EqualizerProcessor()
+    private val replayGain = ReplayGainProcessor()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -65,7 +68,7 @@ class PlaybackService : MediaLibraryService() {
                     .build()
             } else spec
         }
-        // The equalizer sits first in the sink's processor chain, ahead of the silence skipper.
+        // ReplayGain and the equalizer sit first in the sink's processor chain, ahead of the silence skipper.
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: android.content.Context,
@@ -75,7 +78,7 @@ class PlaybackService : MediaLibraryService() {
                 DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                    .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(equalizer))
+                    .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(replayGain, equalizer))
                     .build()
         }
         val player = ExoPlayer.Builder(this, renderers)
@@ -90,6 +93,34 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        val settings = (application as YukiApp).settings
+
+        // ReplayGain: the gain of the playing song goes to the processor; the next songs are read ahead of time.
+        val gainReader = ReplayGainReader(this)
+        var gainJob: Job? = null
+        fun applyGain(item: MediaItem?) {
+            gainJob?.cancel()
+            val uri = item?.localConfiguration?.uri
+            if (uri == null || !settings.replayGain.flow.value) {
+                replayGain.setGain(1f)
+                return
+            }
+            val album = settings.replayGainMode.flow.value == "album"
+            val known = gainReader.cached(uri)
+            if (known != null) {
+                replayGain.setGain(gainReader.linear(known, album))
+                return
+            }
+            gainJob = scope.launch {
+                val gains = withContext(Dispatchers.IO) { gainReader.read(uri) }
+                if (player.currentMediaItem?.localConfiguration?.uri == uri) replayGain.setGain(gainReader.linear(gains, album))
+            }
+        }
+        fun warmGain(uri: Uri?) {
+            if (uri == null || !settings.replayGain.flow.value || gainReader.cached(uri) != null) return
+            scope.launch(Dispatchers.IO) { gainReader.read(uri) }
+        }
+
         // A stream that cannot be resolved or played should not stall the queue.
         player.addListener(object : Player.Listener {
             private var retriedId: String? = null
@@ -101,15 +132,22 @@ class PlaybackService : MediaLibraryService() {
                 var i = player.currentMediaItemIndex
                 repeat(3) {
                     val uri = player.getMediaItemAt(i).localConfiguration?.uri
+                    warmGain(uri)
                     if (uri?.scheme == "ytm") uri.lastPathSegment?.let { QualityResolver.prefetch(application as YukiApp, it) }
                     i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
                     if (i == C.INDEX_UNSET) return
                 }
             }
 
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = prefetchAhead()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                applyGain(mediaItem)
+                prefetchAhead()
+            }
 
-            override fun onTimelineChanged(timeline: Timeline, reason: Int) = prefetchAhead()
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                applyGain(player.currentMediaItem)
+                prefetchAhead()
+            }
 
             override fun onPlayerError(error: PlaybackException) {
                 val id = player.currentMediaItem?.mediaId
@@ -130,9 +168,12 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         })
-        val settings = (application as YukiApp).settings
         scope.launch { settings.pauseOnUnplug.flow.collect { player.setHandleAudioBecomingNoisy(it) } }
         scope.launch { settings.skipSilence.flow.collect { player.setSkipSilenceEnabled(it) } }
+        scope.launch {
+            combine(settings.replayGain.flow, settings.replayGainMode.flow) { on, mode -> on to mode }
+                .collect { applyGain(player.currentMediaItem) }
+        }
         scope.launch {
             combine(settings.eqEnabled.flow, settings.eqBands.flow) { on, bands -> on to bands }
                 .collect { (on, bands) -> equalizer.setTuning(on, manualCurve(EqStore.parseBands(bands))) }

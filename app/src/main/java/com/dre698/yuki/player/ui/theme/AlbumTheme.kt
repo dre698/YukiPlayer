@@ -38,11 +38,14 @@ object AlbumSeeds {
     private val cache = LruCache<Long, Int>(128)
     private const val NONE = 0
 
-    /** The already computed seed, so a sheet opens in its final colors. */
-    fun peek(song: Song): Color? = cache.get(song.id)?.takeIf { it != NONE }?.let { Color(it) }
+    // One entry per song and accuracy, so moving the slider does not hand back a color picked with the old value.
+    private fun key(song: Song, accuracy: Int) = song.id * (MaxColorAccuracy + 1) + accuracy.coerceIn(0, MaxColorAccuracy)
 
-    suspend fun seed(context: Context, song: Song): Color? {
-        cache.get(song.id)?.let { return if (it == NONE) null else Color(it) }
+    /** The already computed seed, so a sheet opens in its final colors. */
+    fun peek(song: Song, accuracy: Int): Color? = cache.get(key(song, accuracy))?.takeIf { it != NONE }?.let { Color(it) }
+
+    suspend fun seed(context: Context, song: Song, accuracy: Int): Color? {
+        cache.get(key(song, accuracy))?.let { return if (it == NONE) null else Color(it) }
         val bmp = ArtCache.load(context, song, 192)
         val rgb = withContext(Dispatchers.Default) {
             runCatching {
@@ -57,10 +60,10 @@ object AlbumSeeds {
                 )
                 val pixels = IntArray(small.width * small.height)
                 small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-                selectSeedArgb(pixels)
+                selectSeedArgb(pixels, accuracy)
             }.getOrNull()
         }
-        cache.put(song.id, rgb ?: NONE)
+        cache.put(key(song, accuracy), rgb ?: NONE)
         return rgb?.let { Color(it) }
     }
 }
@@ -88,12 +91,13 @@ fun AlbumTheme(
     val settings = context.yuki.settings
     val enabled by settings.albumTheme.flow.collectAsStateWithLifecycle()
     val paletteKey by settings.albumPalette.flow.collectAsStateWithLifecycle()
+    val accuracy by settings.colorAccuracy.flow.collectAsStateWithLifecycle()
     val dark = appDarkTheme()
     val base = MaterialTheme.colorScheme
 
-    var seed by remember { mutableStateOf(if (enabled && song != null) AlbumSeeds.peek(song) else null) }
-    LaunchedEffect(song?.id, enabled) {
-        seed = if (enabled && song != null) AlbumSeeds.seed(context, song) else null
+    var seed by remember { mutableStateOf(if (enabled && song != null) AlbumSeeds.peek(song, accuracy) else null) }
+    LaunchedEffect(song?.id, enabled, accuracy) {
+        seed = if (enabled && song != null) AlbumSeeds.seed(context, song, accuracy) else null
     }
     val target = remember(seed, dark, base, paletteKey, spec) {
         seed?.let {

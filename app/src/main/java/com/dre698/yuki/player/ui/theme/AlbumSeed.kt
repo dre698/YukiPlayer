@@ -10,25 +10,34 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-// Cover seed color selection, ported from PixelPlayer (ColorRoles.kt) at its default color accuracy.
+// Cover seed color selection, ported from PixelPlayer (ColorRoles.kt). Color accuracy runs from 0 to 10:
+// 0 is its default pick (vivid, common hue), 10 stays as close as it can to the cover's own colors.
 
 private const val OPAQUE = 0xFF shl 24
 
-internal fun selectSeedArgb(pixels: IntArray): Int {
+/** Highest value of the color accuracy setting. */
+const val MaxColorAccuracy = 10
+
+private fun lerp(start: Double, stop: Double, t: Double) = start + (stop - start) * t.coerceIn(0.0, 1.0)
+
+private fun lerp(start: Float, stop: Float, t: Double) = start + (stop - start) * t.coerceIn(0.0, 1.0).toFloat()
+
+internal fun selectSeedArgb(pixels: IntArray, accuracy: Int = 0): Int {
+    val a = accuracy.coerceIn(0, MaxColorAccuracy) / MaxColorAccuracy.toDouble()
     val average = averageArgb(pixels)
     val quantized = QuantizerCelebi.quantize(pixels, 128)
     if (isMostlyNeutral(quantized) && isNearGray(average)) return average
 
-    val representative = representativeArgb(pixels)
-    val best = bestScored(quantized, representative?.let { Hct.fromInt(it) }) ?: average
-    return refine(best, pixels, representative)
+    val representative = representativeArgb(pixels, a)
+    val best = bestScored(quantized, representative?.let { Hct.fromInt(it) }, a) ?: average
+    return refine(best, pixels, representative, a)
 }
 
 /** True when the seed comes from a black, white or gray cover, which gets a colorless scheme. */
 internal fun isGraySeed(argb: Int): Boolean = Hct.fromInt(argb).chroma <= 12.0 && isNearGray(argb)
 
 /** Highest ranked quantized color: common hue, colorful enough, and close to the cover's overall color. */
-private fun bestScored(colors: Map<Int, Int>, representative: Hct?): Int? {
+private fun bestScored(colors: Map<Int, Int>, representative: Hct?, a: Double): Int? {
     val total = colors.values.sum().toDouble()
     if (total <= 0.0) return null
 
@@ -40,19 +49,33 @@ private fun bestScored(colors: Map<Int, Int>, representative: Hct?): Int? {
         for (neighbor in hue - 14..hue + 15) excited[neighbor.mod(360)] += huePopulation[hue] / total
     }
 
+    val cutoffChroma = lerp(5.0, 3.5, a)
+    val targetChroma = representative?.let { lerp(48.0, it.chroma.coerceIn(12.0, 72.0), a * 0.92) } ?: 48.0
+    val chromaAbove = lerp(0.3, 0.14, a)
+    val chromaBelow = lerp(0.1, 0.04, a)
+    val hueWindow = lerp(90.0, 52.0, a)
+    val chromaWindow = lerp(32.0, 18.0, a)
+    val toneWindow = lerp(28.0, 18.0, a)
+    val hueWeight = lerp(18.0, 28.0, a)
+    val chromaWeight = lerp(7.0, 14.0, a)
+    val toneWeight = lerp(3.0, 6.0, a)
+    val penaltyStart = lerp(18.0, 8.0, a)
+    val penaltyWeight = lerp(0.18, 0.38, a)
+
     var best: Int? = null
     var bestScore = -Double.MAX_VALUE
     for (argb in colors.keys) {
         val hct = Hct.fromInt(argb)
         val proportion = excited[hct.hue.roundToInt().mod(360)]
-        if (hct.chroma < 5.0 || proportion <= 0.01) continue
+        if (hct.chroma < cutoffChroma || proportion <= 0.01) continue
 
-        var score = proportion * 100.0 * 0.7 + (hct.chroma - 48.0) * (if (hct.chroma < 48.0) 0.1 else 0.3)
+        var score = proportion * 100.0 * 0.7 +
+            (hct.chroma - targetChroma) * (if (hct.chroma < targetChroma) chromaBelow else chromaAbove)
         if (representative != null) {
-            score += closeness(hueDistance(hct.hue, representative.hue), 90.0) * 18.0
-            score += closeness(abs(hct.chroma - representative.chroma), 32.0) * 7.0
-            score += closeness(abs(hct.tone - representative.tone), 28.0) * 3.0
-            score -= (hct.chroma - representative.chroma - 18.0).coerceAtLeast(0.0) * 0.18
+            score += closeness(hueDistance(hct.hue, representative.hue), hueWindow) * hueWeight
+            score += closeness(abs(hct.chroma - representative.chroma), chromaWindow) * chromaWeight
+            score += closeness(abs(hct.tone - representative.tone), toneWindow) * toneWeight
+            score -= (hct.chroma - representative.chroma - penaltyStart).coerceAtLeast(0.0) * penaltyWeight
         }
         if (score > bestScore) {
             best = argb
@@ -65,38 +88,44 @@ private fun bestScored(colors: Map<Int, Int>, representative: Hct?): Int? {
 private fun closeness(distance: Double, window: Double) = (window - distance).coerceAtLeast(0.0) / window
 
 /** Weighted average of the colorful pixels, or null when they cover too little of the image. */
-private fun representativeArgb(pixels: IntArray): Int? {
+private fun representativeArgb(pixels: IntArray, a: Double): Int? {
+    val threshold = lerp(10.0, 6.0, a)
+    val chromaMultiplier = lerp(1.0, 0.42, a)
     val sum = WeightedRgb()
     for (argb in pixels) {
         if (!isVisible(argb)) continue
         val hct = Hct.fromInt(argb)
-        if (hct.chroma < 10.0) continue
-        sum.add(argb, 1.0 + (hct.chroma - 10.0) / 24.0 + hct.tone / 100.0)
+        if (hct.chroma < threshold) continue
+        sum.add(argb, 1.0 + ((hct.chroma - threshold) / 24.0).coerceAtLeast(0.0) * chromaMultiplier + hct.tone / 100.0)
     }
     return if (sum.count < pixels.size * 0.04) null else sum.argb()
 }
 
 /** Pulls the picked color toward the real pixels around its hue. */
-private fun refine(candidate: Int, pixels: IntArray, representative: Int?): Int {
+private fun refine(candidate: Int, pixels: IntArray, representative: Int?, a: Double): Int {
     val hue = Hct.fromInt(candidate).hue
+    val cutoffChroma = lerp(5.0, 3.5, a)
+    val window = lerp(32.0, 18.0, a)
+    val localBlend = lerp(0.42f, 0.72f, a)
+    val representativeBlend = lerp(0.21f, 0.42f, a)
     val sum = WeightedRgb()
     for (argb in pixels) {
         if (!isVisible(argb)) continue
         val hct = Hct.fromInt(argb)
-        if (hct.chroma < 5.0) continue
+        if (hct.chroma < cutoffChroma) continue
         val distance = hueDistance(hue, hct.hue)
-        if (distance > 32.0) continue
-        sum.add(argb, 1.0 + (32.0 - distance) / 32.0 + (hct.chroma - 5.0) / 32.0)
+        if (distance > window) continue
+        sum.add(argb, 1.0 + (window - distance) / window + ((hct.chroma - cutoffChroma) / 32.0).coerceAtLeast(0.0))
     }
     if (sum.count == 0 || sum.count < pixels.size * 0.08) return candidate
 
     val local = sum.argb()
     val localHue = Hct.fromInt(local).hue
-    if (hueDistance(hue, localHue) > 32.0) return candidate
+    if (hueDistance(hue, localHue) > window) return candidate
 
-    val refined = ColorUtils.blendARGB(candidate, local, 0.42f)
-    if (representative == null || hueDistance(localHue, Hct.fromInt(representative).hue) > 90.0) return refined
-    return ColorUtils.blendARGB(refined, representative, 0.21f)
+    val refined = ColorUtils.blendARGB(candidate, local, localBlend)
+    if (representative == null || hueDistance(localHue, Hct.fromInt(representative).hue) > lerp(90.0, 52.0, a)) return refined
+    return ColorUtils.blendARGB(refined, representative, representativeBlend)
 }
 
 private class WeightedRgb {

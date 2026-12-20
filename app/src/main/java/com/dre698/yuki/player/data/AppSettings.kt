@@ -162,6 +162,9 @@ class AppSettings(context: Context) {
     /** Palette style of the cover colors: tonal_spot, vibrant, expressive or fruit_salad. */
     val albumPalette = StringPref(prefs, "album_palette", "tonal_spot")
 
+    /** 0 to 10: how closely the player colors follow the cover; 0 picks the most vivid color. */
+    val colorAccuracy = IntPref(prefs, "color_accuracy", 0)
+
     /** List order per library tab, as "key:asc" / "key:desc" (see Sorts). */
     val songSort = StringPref(prefs, "sort_songs", "title:asc")
     val albumSort = StringPref(prefs, "sort_albums", "name:asc")

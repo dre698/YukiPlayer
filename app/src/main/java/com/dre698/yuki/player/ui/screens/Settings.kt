@@ -144,6 +144,7 @@ import com.dre698.yuki.player.data.BoolPref
 import com.dre698.yuki.player.data.IntPref
 import com.dre698.yuki.player.ui.components.MaxNavBarCorner
 import com.dre698.yuki.player.ui.components.navBarCornerOf
+import com.dre698.yuki.player.ui.theme.MaxColorAccuracy
 import com.dre698.yuki.player.data.RescanPhase
 import com.dre698.yuki.player.data.RescanProgress
 import com.dre698.yuki.player.data.StringPref
@@ -200,6 +201,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Wallpaper, "Wallpaper colors", "Take the accent color from your wallpaper"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ColorLens, "Album colors in player", "Tint the player with colors from the cover"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show in the player"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Tune, "Color accuracy", "How closely the player colors follow the cover"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.FolderOff, "Excluded folders", "Hide songs from chosen folders"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Face, "Artist photos", "Download photos from Deezer"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.AccountCircle, "Group by album artist", "List collaboration albums under the album artist (Android 11 and up)"),
@@ -427,6 +429,7 @@ private fun AppearancePage() {
                 perRow = 2,
             ) { settings.albumPalette.set(it) }
         }
+        ColorAccuracyPicker(settings.colorAccuracy)
     }
     Section(tr("Layout")) {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)
@@ -1235,6 +1238,31 @@ private fun FadePicker(pref: IntPref) {
         Text(
             tr("Fade out the end of a song and fade in the next"),
             modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 0 to 10: from the most vivid color of the cover to the one closest to how the cover really looks. */
+@Composable
+private fun ColorAccuracyPicker(pref: IntPref) {
+    val level by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                RowHeader(Icons.Rounded.Tune, tr("Color accuracy"), tr("How closely the player colors follow the cover"))
+            }
+            Text(if (level == 0) tr("Default") else "$level/$MaxColorAccuracy", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = level.toFloat(),
+            onValueChange = { v -> v.toInt().let { if (it != level) pref.set(it) } },
+            valueRange = 0f..MaxColorAccuracy.toFloat(),
+            steps = MaxColorAccuracy - 1,
+        )
+        Text(
+            tr("Low picks the most vivid color of the cover, high stays closer to its real colors"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

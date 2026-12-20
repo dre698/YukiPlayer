@@ -104,7 +104,7 @@ fun ExpressiveSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 /** Single choice as connected toggle buttons, wrapped into rows of [perRow]. */
 @Composable
 fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, perRow: Int = options.size, onSelect: (T) -> Unit) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         options.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 row.forEachIndexed { i, (value, label) ->
@@ -118,6 +118,11 @@ fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, perRow: Int = o
                             i == row.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
+                        // A visible capsule for every option, not only the chosen one, so each one reads as a button.
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         contentPadding = PaddingValues(horizontal = 8.dp),
                     ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

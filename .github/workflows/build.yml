@@ -76,9 +76,9 @@ jobs:
             BASE=$(git describe --tags --abbrev=0 --exclude "$TAG" "$GITHUB_SHA" 2>/dev/null || true)
           fi
           if [ -n "$BASE" ]; then
-            NEW=$(git log --no-merges --format='- %s' "$BASE..$GITHUB_SHA")
+            NEW=$(git log --no-merges --format="- %s ([%h](https://github.com/$GITHUB_REPOSITORY/commit/%H))" "$BASE..$GITHUB_SHA")
           else
-            NEW=$(git log -n 1 --format='- %s' "$GITHUB_SHA")
+            NEW=$(git log -n 1 --format="- %s ([%h](https://github.com/$GITHUB_REPOSITORY/commit/%H))" "$GITHUB_SHA")
           fi
           OLD=$(printf '%s\n' "$OLD_BODY" | sed -e '/<!-- sha:/d' -e '/^[[:space:]]*$/d' -e '/^- /!s/^/- /')
           NOTES=$(printf '%s\n%s\n' "$NEW" "$OLD" | sed '/^[[:space:]]*$/d' | awk '!seen[$0]++')

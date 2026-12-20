@@ -92,6 +92,7 @@ import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -188,6 +189,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ViewAgenda, "Compact bars", "A smaller navigation bar and mini player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Home, "Start tab", "The tab the app opens on"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.TouchApp, "Tap background to close player", "Tapping an empty spot of the full player closes it"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Smooth corners", "Squircle corners on the nav bar and the player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.UnfoldMore, "Show scrollbar", "The draggable scroll handle on long lists"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.SwapHoriz, "Scrolling title", "Long titles scroll instead of being cut off"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Wallpaper, "Wallpaper colors", "Take the accent color from your wallpaper"),
@@ -425,6 +427,7 @@ private fun AppearancePage() {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)
         SwitchRow(tr("Scrolling title"), tr("Long titles scroll instead of being cut off"), settings.marqueeText, Icons.Rounded.SwapHoriz)
         SwitchRow(tr("Tap background to close player"), tr("Tapping an empty spot of the full player closes it"), settings.tapBackgroundCloses, Icons.Rounded.TouchApp)
+        SwitchRow(tr("Smooth corners"), tr("Squircle corners on the nav bar and the player"), settings.smoothCorners, Icons.Rounded.RoundedCorner)
         SwitchRow(tr("Show scrollbar"), tr("The draggable scroll handle on long lists"), settings.showScrollbar, Icons.Rounded.UnfoldMore)
     }
     Section(tr("Startup")) {

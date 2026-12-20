@@ -98,5 +98,6 @@ dependencies {
     implementation(libs.kuromoji.ipadic)
     implementation(libs.taglib)
     implementation(libs.reorderables)
+    implementation(libs.smooth.corner.rect.android.compose)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

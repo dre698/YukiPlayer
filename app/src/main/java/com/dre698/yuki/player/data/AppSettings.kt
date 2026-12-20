@@ -85,6 +85,9 @@ class AppSettings(context: Context) {
     /** The draggable scroll handle on long lists. */
     val showScrollbar = BoolPref(prefs, "show_scrollbar", true)
 
+    /** Squircle corners (continuous curvature) on the nav bar and the player instead of plain circular arcs. */
+    val smoothCorners = BoolPref(prefs, "smooth_corners", false)
+
     /** Tapping an empty spot of the full player closes it. */
     val tapBackgroundCloses = BoolPref(prefs, "tap_background_closes", false)
 

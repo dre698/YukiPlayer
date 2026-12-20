@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -84,6 +83,7 @@ fun FloatingNavBar(
     val barHeight = if (compact) CompactBarHeight else BarHeight
     val iconSize = if (compact) CompactIconSize else IconSize
     val barCorner = if (compact) CompactBarCorner else BarCorner
+    val smooth = smoothCornersEnabled()
 
     val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val pillColor = MaterialTheme.colorScheme.secondaryContainer
@@ -122,7 +122,7 @@ fun FloatingNavBar(
     ) {
         Surface(
             modifier = Modifier.width(maxWidth.coerceAtMost(BarMaxWidth)),
-            shape = RoundedCornerShape(topStart = topCorner, topEnd = topCorner, bottomStart = barCorner, bottomEnd = barCorner),
+            shape = cornerShape(smooth, topStart = topCorner, topEnd = topCorner, bottomEnd = barCorner, bottomStart = barCorner),
             color = barColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,

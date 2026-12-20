@@ -139,6 +139,8 @@ object I18n {
         "A smaller navigation bar and mini player" to "Bar navigasi dan mini player yang lebih kecil",
         "Scrolling title" to "Judul berjalan",
         "Tap background to close player" to "Ketuk latar untuk menutup player",
+        "Smooth corners" to "Sudut halus",
+        "Squircle corners on the nav bar and the player" to "Sudut squircle di bar navigasi dan player",
         "Show scrollbar" to "Tampilkan scrollbar",
         "The draggable scroll handle on long lists" to "Gagang scroll yang bisa digeser di daftar panjang",
         "Tapping an empty spot of the full player closes it" to "Mengetuk area kosong di player penuh akan menutupnya",

@@ -139,6 +139,9 @@ import com.dre698.yuki.player.data.Playlist
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.yuki
 import com.dre698.yuki.player.ui.components.FloatingNavBar
+import com.dre698.yuki.player.ui.components.cornerShape
+import com.dre698.yuki.player.ui.components.smoothCornersEnabled
+import com.dre698.yuki.player.ui.components.translated
 import com.dre698.yuki.player.ui.components.NavDestination
 import com.dre698.yuki.player.ui.screens.AddToPlaylistDialog
 import com.dre698.yuki.player.ui.screens.AlbumsTab
@@ -514,6 +517,7 @@ private fun MainContent() {
     // The floating bar and mini player sit on top of the content, so lists need room below them.
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val compactBars by app.settings.compactBars.flow.collectAsStateWithLifecycle()
+    val smoothCorners = smoothCornersEnabled()
     val barBlock = navInset + 12.dp + if (compactBars) 56.dp else 64.dp
     val bottomPadding = barBlock + if (current != null) (if (compactBars) 84.dp else 100.dp) else 16.dp
 
@@ -780,10 +784,11 @@ private fun MainContent() {
                             val b0 = if (m.isEmpty) h else m.bottom
                             val miniCorner = (if (compactBars) 28.dp else 32.dp).toPx()
                             // At 0 it is only being warmed up: nothing is drawn and nothing takes touches.
-                            shape = if (f <= HANDOFF_EPS) RevealShape(0f, 0f, 0f, 0f, 0f, 0f) else RevealShape(
+                            shape = if (f <= HANDOFF_EPS) RevealShape(0f, 0f, 0f, 0f, 0f, 0f, false) else RevealShape(
                                 mix(l0, 0f, f), mix(t0, 0f, f), mix(r0, w, f), mix(b0, h, f),
                                 top = (mix(miniCorner, 0f, f) + b * 32.dp.toPx()).coerceAtLeast(0f),
                                 bottom = b * 32.dp.toPx(),
+                                smooth = smoothCorners,
                             )
                             // Solid from the first frame (see handoffWidth); only the mini card's shadow is carried over and eased out.
                             alpha = 1f
@@ -943,7 +948,20 @@ private class RevealShape(
     private val b: Float,
     private val top: Float,
     private val bottom: Float,
+    private val smooth: Boolean,
 ) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(l, t, r, b, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)))
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val w = r - l
+        val h = b - t
+        if (!smooth || w <= 0f || h <= 0f) {
+            return Outline.Rounded(RoundRect(l, t, r, b, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)))
+        }
+        // The squircle is built for a rectangle at the origin and then moved into place.
+        val limit = minOf(w, h) / 2f
+        val topDp = with(density) { top.coerceAtMost(limit).toDp() }
+        val bottomDp = with(density) { bottom.coerceAtMost(limit).toDp() }
+        return cornerShape(true, topDp, topDp, bottomDp, bottomDp)
+            .createOutline(Size(w, h), layoutDirection, density)
+            .translated(l, t)
+    }
 }

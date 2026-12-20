@@ -22,6 +22,8 @@ import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import com.dre698.yuki.player.ui.components.cornerShape
+import com.dre698.yuki.player.ui.components.smoothCornersEnabled
 import com.dre698.yuki.player.ui.components.MarqueeText
 import com.dre698.yuki.player.ui.components.PredictiveSeekBack
 import androidx.compose.material3.Button
@@ -218,6 +220,7 @@ fun MiniPlayer(
     val playing by controller.isPlaying.collectAsStateWithLifecycle()
     val position by controller.positionMs.collectAsStateWithLifecycle()
     val duration by controller.durationMs.collectAsStateWithLifecycle()
+    val smooth = smoothCornersEnabled()
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
@@ -257,7 +260,7 @@ fun MiniPlayer(
                 },
             ),
         // Square bottom corners: the nav bar docks flush underneath.
-        shape = RoundedCornerShape(topStart = if (compact) 28.dp else 32.dp, topEnd = if (compact) 28.dp else 32.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        shape = cornerShape(smooth, topStart = if (compact) 28.dp else 32.dp, topEnd = if (compact) 28.dp else 32.dp, bottomEnd = 0.dp, bottomStart = 0.dp),
         color = scheme.primaryContainer,
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,

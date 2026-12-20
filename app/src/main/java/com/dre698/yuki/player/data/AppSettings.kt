@@ -129,6 +129,9 @@ class AppSettings(context: Context) {
     /** Folders whose songs (subfolders included) are left out of the library. */
     val excludedFolders = StringListPref(prefs, "excluded_folders", emptyList())
 
+    /** Songs shorter than this many seconds are hidden from the library (notification sounds, voice notes); 0 shows everything. */
+    val minSongSeconds = IntPref(prefs, "min_song_seconds", 15)
+
     /** Palette style of the cover colors: tonal_spot, vibrant, expressive or fruit_salad. */
     val albumPalette = StringPref(prefs, "album_palette", "tonal_spot")
 

@@ -112,7 +112,7 @@ class YukiApp : Application() {
         scope.launch { settings.language.flow.collect { I18n.lang = it } }
 
         scope.launch {
-            settings.excludedFolders.flow.drop(1).collect {
+            combine(settings.excludedFolders.flow, settings.minSongSeconds.flow) { folders, min -> folders to min }.drop(1).collect {
                 val visible = repo.refilter()
                 val shown = visible.mapTo(HashSet()) { it.id }
                 controller.removeSongs(repo.scanned.value.map { it.id }.filterNot { it in shown }.toSet())

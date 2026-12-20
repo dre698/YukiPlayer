@@ -22,7 +22,7 @@ class MediaRepository(
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     val songs: StateFlow<List<Song>> = _songs
 
-    /** Everything found on the device; [songs] is this without the excluded folders. */
+    /** Everything found on the device; [songs] is this without the excluded folders and the songs below the minimum length. */
     private val _scanned = MutableStateFlow<List<Song>>(emptyList())
     val scanned: StateFlow<List<Song>> = _scanned
 
@@ -43,14 +43,18 @@ class MediaRepository(
         publish()
     }
 
-    /** Re-applies the excluded folders without scanning again. */
+    /** Re-applies the excluded folders and the minimum song length without scanning again. */
     suspend fun refilter(): List<Song> = withContext(Dispatchers.Default) { publish() }
 
     private fun publish(): List<Song> {
         val excluded = settings.excludedFolders.flow.value
+        val minMs = settings.minSongSeconds.flow.value * 1000L
+        // Downloaded songs are always listed: the scanner can fail to read the length of a fragmented m4a.
+        val downloaded = downloads.ids().toHashSet()
         val visible = _scanned.value.filter { song ->
             val folder = folderOf(song.path)
-            folder == null || excluded.none { isInside(folder, it) }
+            (song.durationMs >= minMs || song.id in downloaded) &&
+                (folder == null || excluded.none { isInside(folder, it) })
         }
         _songs.value = visible
         return visible
@@ -73,7 +77,7 @@ class MediaRepository(
         ) + if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE) else emptyArray()
         // Downloaded songs are always listed: the scanner can fail to read the length of a fragmented m4a.
         val downloaded = downloads.ids()
-        val selection = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 15000)" +
+        val selection = "(${MediaStore.Audio.Media.IS_MUSIC} != 0)" +
             if (downloaded.isEmpty()) "" else " OR ${MediaStore.Audio.Media._ID} IN (${downloaded.joinToString(",")})"
         context.contentResolver.query(collection, projection, selection, null, null)?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)

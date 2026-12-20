@@ -186,6 +186,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show in the player"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.FolderOff, "Excluded folders", "Hide songs from chosen folders"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Face, "Artist photos", "Download photos from Deezer"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.DeleteSweep, "Clear artist photos", "Removes downloaded photos"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Cover carousel", "Show the previous and next covers beside the current one"),
@@ -444,6 +445,9 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     val settings = context.yuki.settings
     Section(tr("Folders")) {
         ActionRow(tr("Excluded folders"), tr("Hide songs from chosen folders"), Icons.Rounded.FolderOff, onClick = onOpenExcludedFolders)
+    }
+    Section(tr("Filtering")) {
+        MinDurationPicker(settings.minSongSeconds)
     }
     Section(tr("Artists")) {
         SwitchRow(tr("Artist photos"), tr("Download photos from Deezer"), settings.artistPhotos, Icons.Rounded.Face)
@@ -1035,6 +1039,23 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {
     RowFrame(icon, title, subtitle, onClick = onClick, destructive = destructive)
+}
+
+/** Hides songs shorter than the chosen length, such as notification sounds and voice notes. */
+@Composable
+private fun MinDurationPicker(pref: IntPref) {
+    val seconds by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Timer, tr("Minimum song length"), null)
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(listOf(0, 10, 15, 30, 60, 120).map { it to if (it == 0) tr("Off") else "${it}s" }, seconds) { pref.set(it) }
+        Text(
+            tr("Hide songs shorter than this, like notification sounds and voice notes"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** Off or a few seconds of fade out and fade in between songs. */

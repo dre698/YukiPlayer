@@ -2,12 +2,18 @@ package com.dre698.yuki.player.data
 
 import android.content.ContentUris
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 internal fun folderOf(path: String?): String? = path?.substringBeforeLast('/', "")?.ifEmpty { null }
 
@@ -141,7 +147,48 @@ class MediaRepository(
         visible
     }
 
+    /**
+     * Asks Android's media scanner to look at storage again: every audio file found on the device
+     * plus every path already known, so files that were deleted drop out of MediaStore. [onProgress]
+     * gets 0..1. Call [refresh] afterwards to pick up the result.
+     */
+    suspend fun rescanStorage(onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
+        val paths = LinkedHashSet<String>()
+        _scanned.value.forEach { s -> s.path?.let { paths.add(it) } }
+        onProgress(0.05f)
+        walkAudio(Environment.getExternalStorageDirectory(), 0, paths)
+        onProgress(0.15f)
+        val all = paths.toList()
+        var done = 0
+        for (batch in all.chunked(100)) {
+            val left = AtomicInteger(batch.size)
+            val finished = CompletableDeferred<Unit>()
+            MediaScannerConnection.scanFile(context, batch.toTypedArray(), null) { _, _ ->
+                if (left.decrementAndGet() == 0) finished.complete(Unit)
+            }
+            withTimeoutOrNull(30_000L) { finished.await() }
+            done += batch.size
+            onProgress(0.15f + 0.85f * done / all.size)
+        }
+        onProgress(1f)
+    }
+
+    /** Audio files under [dir], skipping hidden folders, folders with a .nomedia file and Android/. */
+    private fun walkAudio(dir: File, depth: Int, out: MutableSet<String>) {
+        if (depth > 12) return
+        val children = dir.listFiles() ?: return
+        if (children.any { it.name == ".nomedia" }) return
+        for (f in children) {
+            if (f.isDirectory) {
+                if (f.name.startsWith(".") || (depth == 0 && f.name == "Android")) continue
+                walkAudio(f, depth + 1, out)
+            } else if (f.extension.lowercase() in AUDIO_EXTS) out.add(f.path)
+        }
+    }
+
     private companion object {
+        val AUDIO_EXTS = setOf("mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "alac", "wma", "mka")
+
         /** Album ids of downloaded songs, kept clear of the ids MediaStore hands out. */
         const val DOWNLOAD_ALBUM_BASE = 1_000_000_000_000L
     }

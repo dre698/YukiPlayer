@@ -192,6 +192,8 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.DeleteSweep, "Clear artist photos", "Removes downloaded photos"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.Sync, "Full rescan", "Ask Android to scan storage for audio files again"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.RestartAlt, "Rebuild library", "Full rescan and forget every cached cover"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Cover cache limit", "The oldest covers are deleted when the cache grows past this; they load again when needed"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Cover carousel", "Show the previous and next covers beside the current one"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Info, "File info", "Show sample rate, bitrate and codec under the seek bar"),
@@ -448,7 +450,42 @@ private fun ThemePreview() {
 @Composable
 private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparators: () -> Unit) {
     val context = LocalContext.current
-    val settings = context.yuki.settings
+    val app = context.yuki
+    val settings = app.settings
+    val scope = rememberCoroutineScope()
+    // false: full rescan, true: rebuild; null: no dialog.
+    var confirmRescan by remember { mutableStateOf<Boolean?>(null) }
+    var rescanBusy by remember { mutableStateOf<String?>(null) }
+    var rescanProgress by remember { mutableFloatStateOf(0f) }
+    confirmRescan?.let { rebuild ->
+        PredictiveAlertDialog(
+            onDismiss = { confirmRescan = null },
+            title = if (rebuild) tr("Rebuild library?") else tr("Rescan storage?"),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    confirmRescan = null
+                    rescanProgress = 0f
+                    rescanBusy = if (rebuild) tr("Rebuilding library") else tr("Rescanning storage")
+                    scope.launch {
+                        val n = runCatching { app.rescanLibrary(rebuild) { rescanProgress = it } }.getOrNull()
+                        rescanBusy = null
+                        if (n != null) Toast.makeText(context, tr("Songs found") + ": $n", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(if (rebuild) tr("Rebuild") else tr("Rescan")) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmRescan = null }) { Text(tr("Cancel")) } },
+        ) {
+            Text(
+                if (rebuild) tr("Android scans storage again, every cached cover is deleted and the library reloads. Covers load again from your files. Playlists, stats and lyrics are kept.")
+                else tr("Android scans storage again and the library reloads. This can take a minute. Playlists, stats and lyrics are kept.")
+            )
+        }
+    }
+    rescanBusy?.let { title ->
+        PredictiveAlertDialog(onDismiss = {}, title = title, confirmButton = {}, dismissButton = {}) {
+            LinearWavyProgressIndicator(progress = { rescanProgress }, modifier = Modifier.fillMaxWidth())
+        }
+    }
     Section(tr("Folders")) {
         ActionRow(tr("Excluded folders"), tr("Hide songs from chosen folders"), Icons.Rounded.FolderOff, onClick = onOpenExcludedFolders)
     }
@@ -467,6 +504,10 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     }
     Section(tr("Cache")) {
         ArtCacheLimitPicker(settings.artCacheLimitMb)
+    }
+    Section(tr("Maintenance")) {
+        ActionRow(tr("Full rescan"), tr("Ask Android to scan storage for audio files again"), icon = Icons.Rounded.Sync) { confirmRescan = false }
+        ActionRow(tr("Rebuild library"), tr("Full rescan and forget every cached cover"), icon = Icons.Rounded.RestartAlt, destructive = true) { confirmRescan = true }
     }
 }
 

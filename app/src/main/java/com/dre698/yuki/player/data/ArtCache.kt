@@ -121,6 +121,13 @@ object ArtCache {
         }
     }
 
+    /** Forgets every cover, in memory and on disk; they are read from the files again when needed. */
+    fun clearAll(context: Context) {
+        memory.evictAll()
+        misses.clear()
+        dir(context).listFiles()?.forEach { it.delete() }
+    }
+
     /** Forgets the cover of this song's album after its embedded picture changed. */
     fun invalidate(context: Context, song: Song) {
         val key = artKey(song)

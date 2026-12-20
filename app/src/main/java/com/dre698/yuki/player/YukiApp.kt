@@ -171,6 +171,17 @@ class YukiApp : Application() {
         scope.launch(Dispatchers.IO) { ArtCache.prefetch(this@YukiApp, songs) }
         if (settings.autoScanLrc.flow.value) lyrics.scanLocal(songs)
     }
+
+    /**
+     * Asks Android to scan storage again, then reloads the library. [rebuild] also forgets every
+     * cached cover first. Returns the number of songs afterwards.
+     */
+    suspend fun rescanLibrary(rebuild: Boolean, onProgress: (Float) -> Unit = {}): Int {
+        if (rebuild) ArtCache.clearAll(this)
+        repo.rescanStorage(onProgress)
+        withContext(Dispatchers.Main.immediate) { libraryLock.withLock { reloadLibrary() } }
+        return repo.songs.value.size
+    }
 }
 
 val Context.yuki: YukiApp get() = applicationContext as YukiApp

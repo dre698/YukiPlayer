@@ -73,17 +73,23 @@ object TtmlParser {
 
     /**
      * Which side each voice sings from, as Apple Music shows it: "v1" is the base side and "v2" the
-     * opposite one. People alternate in the order they first sing (the first one on the base side, even
-     * when it is not called "v1"), while an agent of type "group" or "other" (a choir, a crowd or an ad-lib
-     * voice) is always on the opposite side. Such a voice often sings first (an intro), and it must not
-     * take the base side from the main singer.
+     * opposite one. When the lyrics have a "v1" it stays on the base side even if another voice sings
+     * first (an intro), and every other voice goes to the opposite side. Without a "v1", people
+     * alternate in the order they first sing (the first one on the base side), while an agent of type
+     * "group" or "other" (a choir, a crowd or an ad-lib voice) is always on the opposite side, so such a
+     * voice does not take the base side from the main singer.
      */
     private fun voiceSides(order: List<String>, types: Map<String, String>): Map<String, String> {
         val sides = LinkedHashMap<String, String>()
+        val main = "v1".takeIf { it in order && types[it] != "other" && types[it] != "group" }
         var people = 0
         for (agent in order) {
             if (agent in sides) continue
-            sides[agent] = if (types[agent] == "other" || types[agent] == "group") "v2" else if (people++ % 2 == 0) "v1" else "v2"
+            sides[agent] = when {
+                main != null -> if (agent == main) "v1" else "v2"
+                types[agent] == "other" || types[agent] == "group" -> "v2"
+                else -> if (people++ % 2 == 0) "v1" else "v2"
+            }
         }
         return sides
     }

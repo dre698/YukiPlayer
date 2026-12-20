@@ -7,6 +7,7 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -33,6 +34,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -150,7 +152,7 @@ private fun Content(state: WidgetState, colors: Palette) {
             .fillMaxSize()
             .background(colors.surface)
             .cornerRadius(28.dp)
-            .padding(10.dp)
+            .padding(16.dp)
             .clickable(actionStartActivity<MainActivity>()),
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -159,11 +161,11 @@ private fun Content(state: WidgetState, colors: Palette) {
                     provider = ImageProvider(state.art),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = GlanceModifier.size(56.dp).cornerRadius(14.dp),
+                    modifier = GlanceModifier.size(64.dp).cornerRadius(18.dp),
                 )
             } else {
                 Box(
-                    modifier = GlanceModifier.size(56.dp).background(colors.artPlaceholder).cornerRadius(14.dp),
+                    modifier = GlanceModifier.size(64.dp).background(colors.artPlaceholder).cornerRadius(18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -188,13 +190,13 @@ private fun Content(state: WidgetState, colors: Palette) {
                 )
             }
         }
-        Spacer(GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.height(12.dp))
         Row(
-            modifier = GlanceModifier.fillMaxWidth(),
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val slot = GlanceModifier.defaultWeight().height(40.dp)
+            val slot = GlanceModifier.defaultWeight().fillMaxHeight()
             WidgetButton(
                 icon = R.drawable.ic_widget_shuffle,
                 action = SHUFFLE,
@@ -202,19 +204,20 @@ private fun Content(state: WidgetState, colors: Palette) {
                 tint = if (state.shuffle) colors.surface else colors.onButton,
                 modifier = slot,
             )
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(8.dp))
             WidgetButton(R.drawable.ic_widget_prev, PREVIOUS, colors.button, colors.onButton, slot)
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(8.dp))
             WidgetButton(
                 icon = if (state.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
                 action = TOGGLE,
                 background = colors.primary,
                 tint = colors.onPrimary,
                 modifier = slot,
+                corner = if (state.playing) 14.dp else 60.dp,
             )
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(8.dp))
             WidgetButton(R.drawable.ic_widget_next, NEXT, colors.button, colors.onButton, slot)
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(8.dp))
             val repeating = state.repeat != Player.REPEAT_MODE_OFF
             WidgetButton(
                 icon = if (state.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_widget_repeat_one else R.drawable.ic_widget_repeat,
@@ -234,11 +237,12 @@ private fun WidgetButton(
     background: ColorProvider,
     tint: ColorProvider,
     modifier: GlanceModifier,
+    corner: Dp = 60.dp,
 ) {
     Box(
         modifier = modifier
             .background(background)
-            .cornerRadius(16.dp)
+            .cornerRadius(corner)
             .clickable(actionRunCallback<WidgetActionCallback>(actionParametersOf(ActionKey to action))),
         contentAlignment = Alignment.Center,
     ) {

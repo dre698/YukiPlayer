@@ -3,6 +3,8 @@
 package com.dre698.yuki.player.ui.screens
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
@@ -135,6 +137,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dre698.yuki.player.BuildConfig
 import com.dre698.yuki.player.R
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import com.dre698.yuki.player.data.CrashLog
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.ArtistImages
 import com.dre698.yuki.player.data.ArtistSplit
@@ -255,6 +263,9 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.ABOUT, Icons.Rounded.SystemUpdate, "Check for updates", "Looks for a new version when the app opens"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Update, "Check for updates now", "Shows what changed since your version"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Memory, "Device capabilities", "Audio output, decoders and memory of this phone"),
+    Hit(SettingsCategory.ABOUT, Icons.Rounded.BugReport, "Last crash log", "The error from the last time the app crashed"),
+    Hit(SettingsCategory.ABOUT, Icons.Rounded.Description, "Share app log", "Send this app's recent log as a text file"),
+    Hit(SettingsCategory.ABOUT, Icons.Rounded.BugReport, "Trigger test crash", "Closes the app on purpose to check the crash log"),
 )
 
 private fun Hit.matches(q: String): Boolean =
@@ -1120,7 +1131,12 @@ private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checke
 
 @Composable
 private fun AboutPage(onOpenDeviceCapabilities: () -> Unit) {
-    val app = LocalContext.current.yuki
+    val context = LocalContext.current
+    val app = context.yuki
+    val scope = rememberCoroutineScope()
+    var crash by remember { mutableStateOf(CrashLog.read(context)) }
+    var showCrash by remember { mutableStateOf(false) }
+    var confirmTestCrash by remember { mutableStateOf(false) }
     val s = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
@@ -1148,6 +1164,65 @@ private fun AboutPage(onOpenDeviceCapabilities: () -> Unit) {
     }
     Section(tr("Diagnostics")) {
         ActionRow(tr("Device capabilities"), tr("Audio output, decoders and memory of this phone"), Icons.Rounded.Memory, onClick = onOpenDeviceCapabilities)
+        if (crash != null) {
+            ActionRow(tr("Last crash log"), tr("The error from the last time the app crashed"), Icons.Rounded.BugReport) { showCrash = true }
+        }
+        ActionRow(tr("Share app log"), tr("Send this app's recent log as a text file"), Icons.Rounded.Description) {
+            scope.launch {
+                val text = CrashLog.appLog()
+                if (text.isBlank()) Toast.makeText(context, tr("No log available"), Toast.LENGTH_SHORT).show()
+                else runCatching { CrashLog.share(context, text, "yuki-log.txt") }
+            }
+        }
+        ActionRow(tr("Trigger test crash"), tr("Closes the app on purpose to check the crash log"), Icons.Rounded.BugReport, destructive = true) {
+            confirmTestCrash = true
+        }
+    }
+    if (showCrash) crash?.let { text ->
+        PredictiveAlertDialog(
+            onDismiss = { showCrash = false },
+            title = tr("Last crash log"),
+            confirmButton = {
+                Row {
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Yuki crash log", text))
+                        Toast.makeText(context, tr("Copied"), Toast.LENGTH_SHORT).show()
+                    }) { Text(tr("Copy")) }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                        runCatching { CrashLog.share(context, text, "yuki-crash.txt") }
+                    }) { Text(tr("Share")) }
+                }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    CrashLog.clear(context)
+                    crash = null
+                    showCrash = false
+                }) { Text(tr("Delete")) }
+            },
+        ) {
+            Text(
+                text,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+            )
+        }
+    }
+    if (confirmTestCrash) {
+        PredictiveAlertDialog(
+            onDismiss = { confirmTestCrash = false },
+            title = tr("Trigger test crash?"),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    confirmTestCrash = false
+                    Handler(Looper.getMainLooper()).post { throw RuntimeException("Test crash triggered from settings") }
+                }) { Text(tr("Crash")) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmTestCrash = false }) { Text(tr("Cancel")) } },
+        ) {
+            Text(tr("The app closes right away. Open it again and the error shows up under Last crash log."))
+        }
     }
 }
 

@@ -707,6 +707,17 @@ object I18n {
         "Regenerate" to "Buat ulang",
         "Stats recalculated and repaired" to "Statistik dihitung ulang dan diperbaiki",
         "Stats recalculated, nothing needed repair" to "Statistik dihitung ulang, tidak ada yang perlu diperbaiki",
+        "Last crash log" to "Log crash terakhir",
+        "The error from the last time the app crashed" to "Error dari crash terakhir aplikasi",
+        "Share app log" to "Bagikan log aplikasi",
+        "Send this app's recent log as a text file" to "Kirim log terbaru aplikasi ini sebagai file teks",
+        "No log available" to "Log tidak tersedia",
+        "Trigger test crash" to "Picu crash uji",
+        "Closes the app on purpose to check the crash log" to "Menutup aplikasi dengan sengaja untuk mengecek log crash",
+        "Trigger test crash?" to "Picu crash uji?",
+        "The app closes right away. Open it again and the error shows up under Last crash log." to "Aplikasi langsung tertutup. Buka lagi dan error-nya muncul di Log crash terakhir.",
+        "Crash" to "Crash",
+        "Copy" to "Salin",
     )
 }
 

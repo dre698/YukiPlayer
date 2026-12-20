@@ -82,6 +82,9 @@ class AppSettings(context: Context) {
     /** A smaller floating nav bar and mini player. */
     val compactBars = BoolPref(prefs, "compact_bars", false)
 
+    /** Tapping an empty spot of the full player closes it. */
+    val tapBackgroundCloses = BoolPref(prefs, "tap_background_closes", false)
+
     /** Tab the app opens on: 0 Home, 1 Stream, 2 Library. */
     val startTab = IntPref(prefs, "start_tab", 0)
     /** Long titles scroll (marquee) instead of being cut off with an ellipsis. */

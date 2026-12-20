@@ -332,6 +332,7 @@ fun FullPlayer(
     val immersiveEnabled by settings.immersiveLyrics.flow.collectAsStateWithLifecycle()
     val timeoutSec by settings.immersiveTimeout.flow.collectAsStateWithLifecycle()
     val keepOn by settings.keepScreenOnLyrics.flow.collectAsStateWithLifecycle()
+    val tapCloses by settings.tapBackgroundCloses.flow.collectAsStateWithLifecycle()
     val showPreview by settings.lyricsPreview.flow.collectAsStateWithLifecycle()
     val lyricsSizePref by settings.lyricsSize.flow.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
@@ -434,8 +435,9 @@ fun FullPlayer(
             .drawBehind {
                 drawRect(scheme.primaryContainer)
             }
-            // Swallow touches so the library underneath cannot be tapped through the player.
-            .pointerInput(Unit) { detectTapGestures { } }
+            // Swallow touches so the library underneath cannot be tapped through the player; with
+            // "Tap background to close player" an empty spot (not the lyrics page) also closes it.
+            .pointerInput(Unit) { detectTapGestures { if (tapCloses && !showLyrics) onCollapse() } }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {

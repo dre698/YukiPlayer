@@ -191,6 +191,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.DeleteSweep, "Clear artist photos", "Removes downloaded photos"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Cover cache limit", "The oldest covers are deleted when the cache grows past this; they load again when needed"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Cover carousel", "Show the previous and next covers beside the current one"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Info, "File info", "Show sample rate, bitrate and codec under the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Fullscreen, "Immersive lyrics", "Hide the controls while lyrics are open and idle"),
@@ -460,6 +461,9 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
             ArtistImages.clear(context)
             Toast.makeText(context, tr("Artist photos cleared"), Toast.LENGTH_SHORT).show()
         }
+    }
+    Section(tr("Cache")) {
+        ArtCacheLimitPicker(settings.artCacheLimitMb)
     }
 }
 
@@ -1043,6 +1047,26 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {
     RowFrame(icon, title, subtitle, onClick = onClick, destructive = destructive)
+}
+
+/** How much disk the cached album covers may use. */
+@Composable
+private fun ArtCacheLimitPicker(pref: IntPref) {
+    val mb by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Album, tr("Cover cache limit"), null)
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(
+            listOf(100, 200, 500, 1000, 0).map { it to if (it == 0) tr("No limit") else if (it >= 1000) "${it / 1000} GB" else "$it MB" },
+            mb,
+        ) { pref.set(it) }
+        Text(
+            tr("The oldest covers are deleted when the cache grows past this; they load again when needed"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** Hides songs shorter than the chosen length, such as notification sounds and voice notes. */

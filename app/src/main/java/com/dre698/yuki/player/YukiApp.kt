@@ -108,6 +108,14 @@ class YukiApp : Application() {
                 .collect { runCatching { YukiWidget().updateAll(this@YukiApp) } }
         }
 
+        // Keeps the cover cache on disk under its limit: trimmed at start and whenever the limit changes.
+        scope.launch(Dispatchers.IO) {
+            settings.artCacheLimitMb.flow.collect {
+                ArtCache.setLimitMb(it)
+                ArtCache.trim(this@YukiApp)
+            }
+        }
+
         I18n.lang = settings.language.flow.value
         scope.launch { settings.language.flow.collect { I18n.lang = it } }
 

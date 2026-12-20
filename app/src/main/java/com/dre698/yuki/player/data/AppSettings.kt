@@ -138,6 +138,9 @@ class AppSettings(context: Context) {
     /** Lists a song under its album artist too, and shows the album artist on albums, so collaboration albums sit under the main artist. */
     val groupByAlbumArtist = BoolPref(prefs, "group_by_album_artist", false)
 
+    /** Disk space for cached covers in MB; the least recently used are deleted past it. 0 means no limit. */
+    val artCacheLimitMb = IntPref(prefs, "art_cache_limit_mb", 200)
+
     /** Palette style of the cover colors: tonal_spot, vibrant, expressive or fruit_salad. */
     val albumPalette = StringPref(prefs, "album_palette", "tonal_spot")
 

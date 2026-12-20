@@ -34,6 +34,29 @@ object ArtCache {
     }
     private val misses: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val gate = Semaphore(4)
+    private val writes = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Most the disk tier may hold; the least recently used covers are deleted past it. */
+    @Volatile private var limitBytes = 200L * 1024 * 1024
+
+    /** [mb] of 0 or less means no limit. */
+    fun setLimitMb(mb: Int) {
+        limitBytes = if (mb <= 0) Long.MAX_VALUE else mb * 1024L * 1024L
+    }
+
+    /** Deletes the least recently used covers until the disk tier is a little under the limit. */
+    fun trim(context: Context) {
+        if (limitBytes == Long.MAX_VALUE) return
+        val files = dir(context).listFiles { f -> f.isFile && f.name.endsWith(".jpg") } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= limitBytes) return
+        val target = limitBytes / 10 * 9
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= target) break
+            total -= f.length()
+            f.delete()
+        }
+    }
 
     @Volatile private var dir: File? = null
 
@@ -65,6 +88,9 @@ object ArtCache {
             val file = File(dir(context), "${artKey(song)}_$b.jpg")
             if (file.isFile) {
                 BitmapFactory.decodeFile(file.path)?.let {
+                    // Marks the cover as recently used (at most once a day) so trimming keeps what is actually shown.
+                    val now = System.currentTimeMillis()
+                    if (now - file.lastModified() > 86_400_000L) file.setLastModified(now)
                     memory.put(k, it)
                     return@withContext it
                 }
@@ -83,6 +109,7 @@ object ArtCache {
                         FileOutputStream(tmp).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                         if (!tmp.renameTo(file)) tmp.delete()
                     }
+                    if (writes.incrementAndGet() % 50 == 0) trim(context)
                     memory.put(k, bmp)
                     bmp
                 } catch (e: Exception) {

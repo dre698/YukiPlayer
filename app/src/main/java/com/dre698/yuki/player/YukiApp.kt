@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.dre698.yuki.player.data.AppSettings
 import com.dre698.yuki.player.data.DownloadStore
 import com.dre698.yuki.player.download.Downloads
+import com.dre698.yuki.player.data.AiUsage
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.CrashLog
 import com.dre698.yuki.player.data.MediaRepository
@@ -65,6 +66,7 @@ class YukiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        AiUsage.install(this)
         settings = AppSettings(this)
         addons = com.dre698.yuki.player.stream.AddonStore(this)
         updater = com.dre698.yuki.player.update.Updater(this)

@@ -143,6 +143,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.dre698.yuki.player.data.CrashLog
+import com.dre698.yuki.player.data.AiUsage
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.ArtistImages
 import com.dre698.yuki.player.data.ArtistSplit
@@ -173,6 +174,7 @@ import com.dre698.yuki.player.ui.components.segment
 import com.dre698.yuki.player.yuki
 import kotlinx.coroutines.launch
 import java.text.DateFormat
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -253,6 +255,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteSweep, "Clear lyrics cache", "Removes fetched lyrics. Files you chose are kept."),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteForever, "Reset imported lyrics", "Removes every lyric you imported, kept or auto-scanned"),
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
@@ -782,6 +785,74 @@ private fun AiPage() {
                     PrefTextField("Base URL", settings.aiBaseUrl)
                 }
             }
+        }
+    }
+    AiUsageSection()
+}
+
+/** Tokens the AI translation has spent and its latest requests, as the provider reported them. */
+@Composable
+private fun AiUsageSection() {
+    val totals by AiUsage.totals.collectAsStateWithLifecycle()
+    val calls by AiUsage.calls.collectAsStateWithLifecycle()
+    var confirmClear by remember { mutableStateOf(false) }
+    val numbers = remember { NumberFormat.getIntegerInstance() }
+    if (confirmClear) {
+        PredictiveAlertDialog(
+            onDismiss = { confirmClear = false },
+            title = tr("Clear usage report?"),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    AiUsage.clear()
+                    confirmClear = false
+                }) { Text(tr("Clear")) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = false }) { Text(tr("Cancel")) } },
+        ) {
+            Text(tr("The totals and the list of requests are removed. This does not change anything at your AI provider."))
+        }
+    }
+    Section(tr("AI usage"), footer = tr("Counts come from the replies of the AI provider and are kept on this phone only.")) {
+        if (totals.calls == 0) {
+            RowFrame(Icons.Rounded.Insights, tr("No AI requests yet"), tr("They show up here after lyrics are translated with AI"))
+        } else {
+            RowFrame(
+                Icons.Rounded.Insights,
+                "${numbers.format(totals.tokens)} ${tr("tokens")}",
+                "${tr("In")} ${numbers.format(totals.prompt)} · ${tr("Out")} ${numbers.format(totals.output)} · ${tr("Thinking")} ${numbers.format(totals.thought)}",
+            )
+            RowFrame(
+                Icons.Rounded.AutoAwesome,
+                "${numbers.format(totals.calls)} ${tr("requests")}",
+                if (totals.failed > 0) "${numbers.format(totals.failed)} ${tr("failed")}" else tr("None failed"),
+            )
+        }
+    }
+    if (calls.isNotEmpty()) {
+        Section(tr("Recent requests")) {
+            val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+            calls.take(30).forEach { c ->
+                val name = (if (c.provider == "openai") "OpenAI" else "Gemini") + " · " + c.model
+                val whenMade = format.format(Date(c.at))
+                RowFrame(
+                    if (c.ok) Icons.Rounded.AutoAwesome else Icons.Rounded.BugReport,
+                    name,
+                    if (c.ok) {
+                        buildString {
+                            append(whenMade).append(" · ").append(tr("Lyrics translation"))
+                            append(" · ").append(tr("In")).append(' ').append(numbers.format(c.promptTokens))
+                            append(" · ").append(tr("Out")).append(' ').append(numbers.format(c.outputTokens))
+                            if (c.thoughtTokens > 0) append(" · ").append(tr("Thinking")).append(' ').append(numbers.format(c.thoughtTokens))
+                        }
+                    } else {
+                        "$whenMade · ${tr("Failed")}" + if (c.error.isNotBlank()) " · ${c.error}" else ""
+                    },
+                    destructive = !c.ok,
+                )
+            }
+        }
+        Section(tr("Reset")) {
+            ActionRow(tr("Clear usage report"), tr("Removes the totals and the list of requests"), Icons.Rounded.DeleteSweep, destructive = true) { confirmClear = true }
         }
     }
 }

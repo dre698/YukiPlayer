@@ -1,5 +1,7 @@
 package com.dre698.yuki.player.lyrics
 
+import com.dre698.yuki.player.data.AiCall
+import com.dre698.yuki.player.data.AiUsage
 import com.dre698.yuki.player.data.AppSettings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +33,7 @@ internal class AiConfig(val provider: String, val key: String, val model: String
 internal object AiTranslator {
     private const val SAME = "ALREADY_IN_TARGET_LANGUAGE"
     private const val CHUNK = 100
+    private const val KIND = "translation"
 
     /** Translations in the order of [lines], or null when the lyrics are already in [lang]. Throws on any failure. */
     fun translate(cfg: AiConfig, lines: List<String>, lang: String): List<String>? {
@@ -94,6 +97,7 @@ ${JSONArray(lines)}
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         }
         val c = URL(url).openConnection() as HttpURLConnection
+        var recorded = false
         try {
             c.requestMethod = "POST"
             c.doOutput = true
@@ -106,6 +110,9 @@ ${JSONArray(lines)}
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() }?.toString(Charsets.UTF_8).orEmpty()
             if (code !in 200..299) throw IOException("http $code ${text.take(160)}")
             val root = JSONObject(text)
+            val (tin, tout, tthink) = usageOf(gemini, root)
+            AiUsage.record(AiCall(System.currentTimeMillis(), cfg.provider, cfg.model, KIND, tin, tout, tthink, ok = true))
+            recorded = true
             return if (gemini) {
                 val parts = root.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
                     ?: throw IOException("Empty AI response")
@@ -114,8 +121,24 @@ ${JSONArray(lines)}
                 root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
                     ?: throw IOException("Empty AI response")
             }
+        } catch (e: Exception) {
+            if (!recorded) {
+                AiUsage.record(AiCall(System.currentTimeMillis(), cfg.provider, cfg.model, KIND, 0, 0, 0, ok = false, error = e.message.orEmpty().take(120)))
+            }
+            throw e
         } finally {
             c.disconnect()
         }
+    }
+
+    /** Prompt, output and thinking tokens as the provider reports them. Output never includes thinking. */
+    private fun usageOf(gemini: Boolean, root: JSONObject): Triple<Int, Int, Int> {
+        if (gemini) {
+            val u = root.optJSONObject("usageMetadata") ?: return Triple(0, 0, 0)
+            return Triple(u.optInt("promptTokenCount"), u.optInt("candidatesTokenCount"), u.optInt("thoughtsTokenCount"))
+        }
+        val u = root.optJSONObject("usage") ?: return Triple(0, 0, 0)
+        val think = u.optJSONObject("completion_tokens_details")?.optInt("reasoning_tokens") ?: 0
+        return Triple(u.optInt("prompt_tokens"), (u.optInt("completion_tokens") - think).coerceAtLeast(0), think)
     }
 }

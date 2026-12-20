@@ -195,7 +195,7 @@ enum class SettingsCategory(val id: String, val title: String, val subtitle: Str
     LYRICS("lyrics", "Lyrics", "Sources, translation and display", Icons.Rounded.Subtitles),
     AI("ai", "AI translation", "Translate lyrics with your own key", Icons.Rounded.AutoAwesome),
     BACKUP("backup", "Backup and reset", "Back up stats, lyrics, YouTube and more", Icons.Rounded.Backup),
-    DEVELOPER("developer", "Developer", "Diagnostics, maintenance and AI usage", Icons.Rounded.DeveloperMode),
+    DEVELOPER("developer", "Developer", "Diagnostics and maintenance", Icons.Rounded.DeveloperMode),
     ABOUT("about", "About", "Version and updates", Icons.Rounded.Info),
 }
 
@@ -258,9 +258,9 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteSweep, "Clear lyrics cache", "Removes fetched lyrics. Files you chose are kept."),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteForever, "Reset imported lyrics", "Removes every lyric you imported, kept or auto-scanned"),
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
-    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
-    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Brush, "Translation style", "Natural, literal, poetic, casual or your own instruction"),
-    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Tune, "Safe token mode", "Shorter instructions and at most 200 lines per song"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Brush, "Translation style", "Natural, literal, poetic, casual or your own instruction"),
+    Hit(SettingsCategory.AI, Icons.Rounded.Tune, "Safe token mode", "Shorter instructions and at most 200 lines per song"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
@@ -793,12 +793,16 @@ private fun AiPage() {
             }
         }
     }
+    AiStyleSection()
+    AiUsageSection()
 }
 
-/** How the AI words its translation, and a mode that spends fewer tokens. */
+/** How the AI words its translation, and a mode that spends fewer tokens. Only shown while AI translation is on. */
 @Composable
 private fun AiStyleSection() {
     val settings = LocalContext.current.yuki.settings
+    val useAi by settings.useAiTranslation.flow.collectAsStateWithLifecycle()
+    if (!useAi) return
     val style by settings.aiPromptStyle.flow.collectAsStateWithLifecycle()
     val safe by settings.aiSafeTokens.flow.collectAsStateWithLifecycle()
     Section(
@@ -1222,7 +1226,7 @@ private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checke
     }
 }
 
-/** Tools to check and repair the app, and what the AI features spend. */
+/** Tools to check and repair the app. */
 @Composable
 private fun DeveloperPage(onOpenDeviceCapabilities: () -> Unit) {
     val context = LocalContext.current
@@ -1326,8 +1330,6 @@ private fun DeveloperPage(onOpenDeviceCapabilities: () -> Unit) {
             ActionRow(tr(action.title), tr(action.subtitle), icon = action.icon) { confirmMaintenance = action }
         }
     }
-    AiStyleSection()
-    AiUsageSection()
 }
 
 @Composable

@@ -708,7 +708,7 @@ object I18n {
         "Stats recalculated and repaired" to "Statistik dihitung ulang dan diperbaiki",
         "Stats recalculated, nothing needed repair" to "Statistik dihitung ulang, tidak ada yang perlu diperbaiki",
         "Developer" to "Developer",
-        "Diagnostics, maintenance and AI usage" to "Diagnostik, perawatan, dan penggunaan AI",
+        "Diagnostics and maintenance" to "Diagnostik dan perawatan",
         "Create with AI" to "Buat dengan AI",
         "Describe the playlist and the AI picks songs from your library, for example: calm songs for a rainy evening." to "Jelaskan playlist-nya dan AI memilih lagu dari library-mu, misalnya: lagu santai untuk malam hujan.",
         "Refine" to "Saring",

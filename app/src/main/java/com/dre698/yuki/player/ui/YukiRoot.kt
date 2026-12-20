@@ -297,7 +297,7 @@ private fun MainContent() {
     val current by app.controller.currentSong.collectAsStateWithLifecycle()
     val playing by app.controller.isPlaying.collectAsStateWithLifecycle()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(app.settings.startTab.flow.value.coerceIn(0, destinations.lastIndex)) }
     // The list shown inside Library: songs, albums, artists or playlists.
     var libTab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Detail?>(null) }

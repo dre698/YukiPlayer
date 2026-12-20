@@ -90,6 +90,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Visibility
@@ -183,6 +184,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.DarkMode, "App theme", "Follow the system or force light or dark"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Contrast, "Pure black", "Use black backgrounds in the dark theme"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ViewAgenda, "Compact bars", "A smaller navigation bar and mini player"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Home, "Start tab", "The tab the app opens on"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.SwapHoriz, "Scrolling title", "Long titles scroll instead of being cut off"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Wallpaper, "Wallpaper colors", "Take the accent color from your wallpaper"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ColorLens, "Album colors in player", "Tint the player with colors from the cover"),
@@ -418,6 +420,9 @@ private fun AppearancePage() {
     Section(tr("Layout")) {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)
         SwitchRow(tr("Scrolling title"), tr("Long titles scroll instead of being cut off"), settings.marqueeText, Icons.Rounded.SwapHoriz)
+    }
+    Section(tr("Startup")) {
+        StartTabPicker(settings.startTab)
     }
 }
 
@@ -1122,6 +1127,23 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {
     RowFrame(icon, title, subtitle, onClick = onClick, destructive = destructive)
+}
+
+/** Which tab the app opens on. */
+@Composable
+private fun StartTabPicker(pref: IntPref) {
+    val tab by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Home, tr("Start tab"), null)
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(listOf(0 to tr("Home"), 1 to tr("Stream"), 2 to tr("Library")), tab) { pref.set(it) }
+        Text(
+            tr("The tab the app opens on"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** The line above the bar while a rescan runs. */

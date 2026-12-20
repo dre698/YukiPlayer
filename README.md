@@ -50,17 +50,24 @@
 - **Reorderable source priority**.
 - **Romanization** for Japanese (Kuromoji), Korean, Cyrillic, Greek, Thai, Devanagari and Chinese.
 - **Translation** to the app language with Google Translate, or optional AI translation (Gemini / OpenAI-compatible, bring your own API key).
+- **Translation style presets** (natural, literal, poetic, casual or custom) and a **safe token mode** that sends a compact prompt with a line cap.
 
     </td>
     <td width="50%" valign="top">
 
 #### 📚 Library & Discovery
 - **Daily Mix** and **Your Mix** built from your listening history.
+- **AI playlists** from a prompt and **AI refine** for the Daily Mix. The AI only picks songs from your own library, so it cannot invent tracks.
 - **Listening stats**.
 - **Playlists** with custom covers.
 - **Smart artist splitting** for `feat.`, `;`, `vs.` and more.
 - **Tag editor** powered by TagLib.
 - **Backup and restore**.
+
+#### 🧰 Developer & Diagnostics
+- **AI usage report** with token totals and the last requests.
+- **Crash log** viewer with copy and share, plus an app log export and a test crash button.
+- **Maintenance tools** to regenerate the Daily Mix, refresh album colors and recalculate stats without deleting listening data.
 
 #### 🎨 Experience
 - **Dynamic album-art theming** with Material Kolor.
@@ -140,9 +147,9 @@ Required secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASS
 
 ```
 app/src/main/java/com/dre698/yuki/player/
-├── data/        # Library, playlists, history, settings, backup, daily mix
+├── data/        # Library, playlists, history, settings, backup, daily mix, crash log, AI usage
 ├── playback/    # PlaybackService, PlayerController, equalizer, browse tree
-├── lyrics/      # Sources, LRC/TTML parsers, romanizer, translator
+├── lyrics/      # Sources, LRC/TTML parsers, romanizer, translator, AI client
 ├── yt/          # YouTube Music client, auth, repository
 ├── stream/      # Audio quality, addon client/store, track matcher
 ├── download/    # Download service and storage

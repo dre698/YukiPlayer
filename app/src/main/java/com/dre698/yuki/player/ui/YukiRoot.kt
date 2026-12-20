@@ -219,7 +219,7 @@ private val Detail?.parent: Detail?
         Detail.LyricsSourceOrder -> Detail.SettingsPage(SettingsCategory.LYRICS)
         Detail.Equalizer -> Detail.SettingsPage(SettingsCategory.PLAYBACK)
         Detail.StreamingSources -> Detail.SettingsPage(SettingsCategory.STREAMING)
-        Detail.DeviceCapabilities -> Detail.SettingsPage(SettingsCategory.ABOUT)
+        Detail.DeviceCapabilities -> Detail.SettingsPage(SettingsCategory.DEVELOPER)
         else -> null
     }
 

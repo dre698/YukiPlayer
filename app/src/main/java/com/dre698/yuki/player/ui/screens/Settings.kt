@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.History
@@ -194,6 +195,7 @@ enum class SettingsCategory(val id: String, val title: String, val subtitle: Str
     LYRICS("lyrics", "Lyrics", "Sources, translation and display", Icons.Rounded.Subtitles),
     AI("ai", "AI translation", "Translate lyrics with your own key", Icons.Rounded.AutoAwesome),
     BACKUP("backup", "Backup and reset", "Back up stats, lyrics, YouTube and more", Icons.Rounded.Backup),
+    DEVELOPER("developer", "Developer", "Diagnostics, maintenance and AI usage", Icons.Rounded.DeveloperMode),
     ABOUT("about", "About", "Version and updates", Icons.Rounded.Info),
 }
 
@@ -256,22 +258,22 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteSweep, "Clear lyrics cache", "Removes fetched lyrics. Files you chose are kept."),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteForever, "Reset imported lyrics", "Removes every lyric you imported, kept or auto-scanned"),
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
-    Hit(SettingsCategory.AI, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
-    Hit(SettingsCategory.AI, Icons.Rounded.Brush, "Translation style", "Natural, literal, poetic, casual or your own instruction"),
-    Hit(SettingsCategory.AI, Icons.Rounded.Tune, "Safe token mode", "Shorter instructions and at most 200 lines per song"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Insights, "AI usage report", "Tokens spent and the latest AI requests"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Brush, "Translation style", "Natural, literal, poetic, casual or your own instruction"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Tune, "Safe token mode", "Shorter instructions and at most 200 lines per song"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
-    Hit(SettingsCategory.BACKUP, Icons.Rounded.Shuffle, "Regenerate daily mix", "Throw away today's mix and build a new one"),
-    Hit(SettingsCategory.BACKUP, Icons.Rounded.Brush, "Regenerate album colors", "Forget the picked cover colors so they are computed again"),
-    Hit(SettingsCategory.BACKUP, Icons.Rounded.Insights, "Recalculate stats", "Rebuild the day counts and streak from your listening history"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Shuffle, "Regenerate daily mix", "Throw away today's mix and build a new one"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Brush, "Regenerate album colors", "Forget the picked cover colors so they are computed again"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Insights, "Recalculate stats", "Rebuild the day counts and streak from your listening history"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.RestartAlt, "Reset settings", "Back to the defaults. The app restarts."),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.SystemUpdate, "Check for updates", "Looks for a new version when the app opens"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Update, "Check for updates now", "Shows what changed since your version"),
-    Hit(SettingsCategory.ABOUT, Icons.Rounded.Memory, "Device capabilities", "Audio output, decoders and memory of this phone"),
-    Hit(SettingsCategory.ABOUT, Icons.Rounded.BugReport, "Last crash log", "The error from the last time the app crashed"),
-    Hit(SettingsCategory.ABOUT, Icons.Rounded.Description, "Share app log", "Send this app's recent log as a text file"),
-    Hit(SettingsCategory.ABOUT, Icons.Rounded.BugReport, "Trigger test crash", "Closes the app on purpose to check the crash log"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Memory, "Device capabilities", "Audio output, decoders and memory of this phone"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.BugReport, "Last crash log", "The error from the last time the app crashed"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.Description, "Share app log", "Send this app's recent log as a text file"),
+    Hit(SettingsCategory.DEVELOPER, Icons.Rounded.BugReport, "Trigger test crash", "Closes the app on purpose to check the crash log"),
 )
 
 private fun Hit.matches(q: String): Boolean =
@@ -399,7 +401,8 @@ fun SettingsCategoryScreen(
                 SettingsCategory.LYRICS -> LyricsPage(onOpenLyricsSourceOrder)
                 SettingsCategory.AI -> AiPage()
                 SettingsCategory.BACKUP -> BackupPage()
-                SettingsCategory.ABOUT -> AboutPage(onOpenDeviceCapabilities)
+                SettingsCategory.DEVELOPER -> DeveloperPage(onOpenDeviceCapabilities)
+                SettingsCategory.ABOUT -> AboutPage()
             }
             Spacer(Modifier.padding(bottom = bottomPadding))
         }
@@ -790,16 +793,12 @@ private fun AiPage() {
             }
         }
     }
-    AiStyleSection()
-    AiUsageSection()
 }
 
-/** How the AI words its translation, and a mode that spends fewer tokens. Only shown while AI translation is on. */
+/** How the AI words its translation, and a mode that spends fewer tokens. */
 @Composable
 private fun AiStyleSection() {
     val settings = LocalContext.current.yuki.settings
-    val useAi by settings.useAiTranslation.flow.collectAsStateWithLifecycle()
-    if (!useAi) return
     val style by settings.aiPromptStyle.flow.collectAsStateWithLifecycle()
     val safe by settings.aiSafeTokens.flow.collectAsStateWithLifecycle()
     Section(
@@ -1145,39 +1144,6 @@ private fun BackupPage() {
             }
         }
     }
-    var confirmMaintenance by remember { mutableStateOf<MaintenanceAction?>(null) }
-    confirmMaintenance?.let { action ->
-        PredictiveAlertDialog(
-            onDismiss = { confirmMaintenance = null },
-            title = tr(action.dialogTitle),
-            confirmButton = {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
-                    confirmMaintenance = null
-                    val message = when (action) {
-                        MaintenanceAction.DAILY_MIX -> {
-                            DailyMix.regenerate(context)
-                            "Daily mix regenerated"
-                        }
-                        MaintenanceAction.COLORS -> {
-                            AlbumSeeds.clear()
-                            "Album colors regenerated"
-                        }
-                        MaintenanceAction.STATS ->
-                            if (app.history.recalculate()) "Stats recalculated and repaired" else "Stats recalculated, nothing needed repair"
-                    }
-                    Toast.makeText(context, tr(message), Toast.LENGTH_SHORT).show()
-                }) { Text(tr(action.confirmLabel)) }
-            },
-            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmMaintenance = null }) { Text(tr("Cancel")) } },
-        ) {
-            Text(tr(action.body))
-        }
-    }
-    Section(tr("Maintenance")) {
-        MaintenanceAction.entries.forEach { action ->
-            ActionRow(tr(action.title), tr(action.subtitle), icon = action.icon) { confirmMaintenance = action }
-        }
-    }
     Section(tr("Reset")) {
         ActionRow(tr("Reset settings"), tr("Back to the defaults. The app restarts."), icon = Icons.Rounded.RestartAlt, destructive = true) {
             confirmReset = true
@@ -1256,39 +1222,15 @@ private fun BackupCheckRow(section: BackupSection, module: BackupModule?, checke
     }
 }
 
+/** Tools to check and repair the app, and what the AI features spend. */
 @Composable
-private fun AboutPage(onOpenDeviceCapabilities: () -> Unit) {
+private fun DeveloperPage(onOpenDeviceCapabilities: () -> Unit) {
     val context = LocalContext.current
     val app = context.yuki
     val scope = rememberCoroutineScope()
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
     var showCrash by remember { mutableStateOf(false) }
     var confirmTestCrash by remember { mutableStateOf(false) }
-    val s = MaterialTheme.colorScheme
-    Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp)).background(s.surfaceContainerHigh).padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The launcher icon's two layers, drawn at 108/72 of the box so only the visible 72dp part of the adaptive icon shows.
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.requiredSize(96.dp))
-            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.requiredSize(96.dp))
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text("Yuki Player", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "${tr("Version")} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = s.onSurfaceVariant,
-            )
-        }
-    }
-    Section(tr("Updates")) {
-        SwitchRow(tr("Check for updates"), tr("Looks for a new version when the app opens"), app.settings.autoUpdateCheck, Icons.Rounded.SystemUpdate)
-        ActionRow(tr("Check for updates now"), tr("Shows what changed since your version"), icon = Icons.Rounded.Update) { app.updater.check(manual = true) }
-    }
     Section(tr("Diagnostics")) {
         ActionRow(tr("Device capabilities"), tr("Audio output, decoders and memory of this phone"), Icons.Rounded.Memory, onClick = onOpenDeviceCapabilities)
         if (crash != null) {
@@ -1350,6 +1292,72 @@ private fun AboutPage(onOpenDeviceCapabilities: () -> Unit) {
         ) {
             Text(tr("The app closes right away. Open it again and the error shows up under Last crash log."))
         }
+    }
+    var confirmMaintenance by remember { mutableStateOf<MaintenanceAction?>(null) }
+    confirmMaintenance?.let { action ->
+        PredictiveAlertDialog(
+            onDismiss = { confirmMaintenance = null },
+            title = tr(action.dialogTitle),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    confirmMaintenance = null
+                    val message = when (action) {
+                        MaintenanceAction.DAILY_MIX -> {
+                            DailyMix.regenerate(context)
+                            "Daily mix regenerated"
+                        }
+                        MaintenanceAction.COLORS -> {
+                            AlbumSeeds.clear()
+                            "Album colors regenerated"
+                        }
+                        MaintenanceAction.STATS ->
+                            if (app.history.recalculate()) "Stats recalculated and repaired" else "Stats recalculated, nothing needed repair"
+                    }
+                    Toast.makeText(context, tr(message), Toast.LENGTH_SHORT).show()
+                }) { Text(tr(action.confirmLabel)) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmMaintenance = null }) { Text(tr("Cancel")) } },
+        ) {
+            Text(tr(action.body))
+        }
+    }
+    Section(tr("Maintenance")) {
+        MaintenanceAction.entries.forEach { action ->
+            ActionRow(tr(action.title), tr(action.subtitle), icon = action.icon) { confirmMaintenance = action }
+        }
+    }
+    AiStyleSection()
+    AiUsageSection()
+}
+
+@Composable
+private fun AboutPage() {
+    val context = LocalContext.current
+    val app = context.yuki
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp)).background(s.surfaceContainerHigh).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The launcher icon's two layers, drawn at 108/72 of the box so only the visible 72dp part of the adaptive icon shows.
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.mipmap.ic_launcher_background), null, Modifier.requiredSize(96.dp))
+            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.requiredSize(96.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text("Yuki Player", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "${tr("Version")} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodyMedium,
+                color = s.onSurfaceVariant,
+            )
+        }
+    }
+    Section(tr("Updates")) {
+        SwitchRow(tr("Check for updates"), tr("Looks for a new version when the app opens"), app.settings.autoUpdateCheck, Icons.Rounded.SystemUpdate)
+        ActionRow(tr("Check for updates now"), tr("Shows what changed since your version"), icon = Icons.Rounded.Update) { app.updater.check(manual = true) }
     }
 }
 

@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">Yuki Player</string>
-    <string name="widget_description">Cover, song and playback controls</string>
+    <string name="widget_description">Responsive widget that adapts to its size</string>
+    <string name="widget_bar_4x1_desc">Compact player bar</string>
+    <string name="widget_control_4x2_desc">Full controls with shuffle and repeat</string>
+    <string name="widget_grid_2x2_desc">Minimalist square player</string>
+    <string name="widget_label_bar">Yuki Player Bar</string>
+    <string name="widget_label_control">Yuki Player Controls</string>
+    <string name="widget_label_grid">Yuki Player Grid</string>
 </resources>

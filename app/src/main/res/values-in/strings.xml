@@ -1,3 +1,9 @@
 <resources>
-    <string name="widget_description">Cover, lagu, dan kontrol pemutaran</string>
+    <string name="widget_description">Widget responsif yang menyesuaikan ukurannya</string>
+    <string name="widget_bar_4x1_desc">Bar pemutar ringkas</string>
+    <string name="widget_control_4x2_desc">Kontrol lengkap dengan acak dan ulang</string>
+    <string name="widget_grid_2x2_desc">Pemutar persegi minimalis</string>
+    <string name="widget_label_bar">Yuki Player Bar</string>
+    <string name="widget_label_control">Yuki Player Controls</string>
+    <string name="widget_label_grid">Yuki Player Grid</string>
 </resources>

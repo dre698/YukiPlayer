@@ -34,8 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import androidx.glance.appwidget.updateAll
-import com.dre698.yuki.player.widget.YukiWidget
+import com.dre698.yuki.player.widget.WidgetUpdater
 
 class YukiApp : Application() {
 
@@ -104,16 +103,8 @@ class YukiApp : Application() {
             }
         }
 
-        // The home screen widget follows playback. The first (empty) state is skipped so a cold start
-        // does not blank a widget that still shows the last song.
-        scope.launch {
-            combine(controller.currentSong, controller.isPlaying, controller.shuffle, controller.repeat) { song, playing, shuffle, repeat ->
-                listOf(song?.id, playing, shuffle, repeat)
-            }
-                .drop(1)
-                .debounce(200)
-                .collect { runCatching { YukiWidget().updateAll(this@YukiApp) } }
-        }
+        // The home screen widgets follow playback, the favorite mark and the cover color settings.
+        WidgetUpdater.start(this, scope)
 
         // Keeps the cover cache on disk under its limit: trimmed at start and whenever the limit changes.
         scope.launch(Dispatchers.IO) {

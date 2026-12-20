@@ -145,6 +145,8 @@ object I18n {
         "Pause on unplug" to "Jeda saat dicabut",
         "Pause when headphones are unplugged or Bluetooth disconnects" to "Jeda saat headphone dicabut atau Bluetooth terputus",
         "Skip silence" to "Lewati hening",
+        "Keep playing after close" to "Tetap putar setelah ditutup",
+        "Keep music playing when the app is swiped away from recents" to "Tetap putar musik saat app dihapus dari recents",
         "Share" to "Bagikan",
         "Reorder" to "Urutkan",
         "Fade between songs" to "Pudar antar lagu",

@@ -200,7 +200,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+        val keepPlaying = (application as YukiApp).settings.keepPlayingOnClose.flow.value
+        if (player == null || !keepPlaying || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
     }

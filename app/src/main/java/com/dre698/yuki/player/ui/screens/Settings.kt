@@ -476,6 +476,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
+        SwitchRow(tr("Keep playing after close"), tr("Keep music playing when the app is swiped away from recents"), settings.keepPlayingOnClose, Icons.Rounded.PlayCircle)
     }
     Section(tr("Volume")) {
         SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.Rounded.VolumeUp)

@@ -88,6 +88,9 @@ class AppSettings(context: Context) {
     val pauseOnUnplug = BoolPref(prefs, "pause_on_unplug", true)
     val skipSilence = BoolPref(prefs, "skip_silence", false)
 
+    /** When off, closing the app from recents always stops playback instead of only when paused. */
+    val keepPlayingOnClose = BoolPref(prefs, "keep_playing_on_close", true)
+
     /** Even out song volume with the ReplayGain tags in the files; [replayGainMode] is "track" or "album". */
     val replayGain = BoolPref(prefs, "replay_gain", false)
     val replayGainMode = StringPref(prefs, "replay_gain_mode", "track")

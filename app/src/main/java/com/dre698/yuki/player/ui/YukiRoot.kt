@@ -381,7 +381,8 @@ private fun MainContent() {
     val playingNow by app.controller.isPlaying.collectAsStateWithLifecycle()
     // The flying cover is solid from its first frame, so the big picture has to be in memory before the player opens (else it would show the placeholder for a moment).
     val artContext = LocalContext.current.applicationContext
-    LaunchedEffect(current?.id) { current?.let { ArtCache.load(artContext, it, 800) } }
+    val artPx by app.settings.artQuality.flow.collectAsStateWithLifecycle()
+    LaunchedEffect(current?.id, artPx) { current?.let { ArtCache.load(artContext, it, artPx) } }
     SideEffect { if (queue.heightPx <= 0f) queue.heightPx = containerH }
     LaunchedEffect(Unit) { snapshotFlow { expansion.value >= 0.999f }.collect { queue.armed = it } }
     LaunchedEffect(playerActive) { if (!playerActive) queue.reset() }
@@ -848,7 +849,7 @@ private fun MainContent() {
                             alpha = if (f <= HANDOFF_EPS || (f >= 0.999f && (q <= 0.001f || q >= 0.999f))) 0f else 1f
                         },
                     RectangleShape,
-                    px = 800,
+                    px = artPx,
                 )
             }
         }

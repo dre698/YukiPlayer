@@ -54,6 +54,7 @@ internal fun ArtCarousel(
     val app = LocalContext.current.yuki
     val controller = app.controller
     val peek by app.settings.coverCarousel.flow.collectAsStateWithLifecycle()
+    val artPx by app.settings.artQuality.flow.collectAsStateWithLifecycle()
     val entries by controller.queueOrder.collectAsStateWithLifecycle()
     val index by controller.queueIndex.collectAsStateWithLifecycle()
     val current = entries.indexOfFirst { it.window == index }
@@ -126,7 +127,7 @@ internal fun ArtCarousel(
                     }
                     .shadow(elevation = 16.dp, shape = shape, clip = false),
                 shape,
-                px = 800,
+                px = artPx,
             )
         }
     }

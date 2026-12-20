@@ -134,6 +134,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dre698.yuki.player.BuildConfig
 import com.dre698.yuki.player.R
+import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.ArtistImages
 import com.dre698.yuki.player.data.ArtistSplit
 import com.dre698.yuki.player.data.BackupInfo
@@ -213,6 +214,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.RestartAlt, "Rebuild library", "Full rescan and forget every cached cover"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Cover cache limit", "The oldest covers are deleted when the cache grows past this; they load again when needed"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Cover carousel", "Show the previous and next covers beside the current one"),
+    Hit(SettingsCategory.PLAYER, Icons.Rounded.HighQuality, "Cover resolution", "How sharp the cover is in the player"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Info, "File info", "Show sample rate, bitrate and codec under the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Fullscreen, "Immersive lyrics", "Hide the controls while lyrics are open and idle"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Subtitles, "Lyrics preview", "Show the current line above the seek bar"),
@@ -549,6 +551,7 @@ private fun PlayerPage() {
     val settings = LocalContext.current.yuki.settings
     Section(tr("Cover")) {
         SwitchRow(tr("Cover carousel"), tr("Show the previous and next covers beside the current one"), settings.coverCarousel, Icons.Rounded.ViewCarousel)
+        ArtQualityPicker(settings.artQuality)
         SwitchRow(tr("File info"), tr("Show sample rate, bitrate and codec under the seek bar"), settings.showFileInfo, Icons.Rounded.Info)
     }
     Section(tr("Lyrics view")) {
@@ -1186,6 +1189,31 @@ private fun ArtCacheLimitPicker(pref: IntPref) {
         ) { pref.set(it) }
         Text(
             tr("The oldest covers are deleted when the cache grows past this; they load again when needed"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** How sharp the cover is in the player; lists always use small covers. */
+@Composable
+private fun ArtQualityPicker(pref: IntPref) {
+    val px by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.HighQuality, tr("Cover resolution"), tr("How sharp the cover is in the player"))
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(
+            listOf(256 to tr("Low"), 512 to tr("Medium"), 800 to tr("High"), ArtCache.ORIGINAL_PX to tr("Original")),
+            px,
+        ) { pref.set(it) }
+        Text(
+            when (px) {
+                256 -> tr("256 px: lightest on memory and battery")
+                512 -> tr("512 px: balanced")
+                800 -> tr("800 px: sharp on most screens")
+                else -> tr("Up to 1600 px: sharpest, uses the most memory")
+            },
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

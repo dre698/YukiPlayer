@@ -63,10 +63,18 @@ object ArtCache {
     private fun dir(context: Context): File =
         dir ?: File(context.applicationContext.cacheDir, "art").also { it.mkdirs(); dir = it }
 
+    /** Size of the "Original" player cover: the picture as it is, but never larger than this so memory stays safe. */
+    const val ORIGINAL_PX = 1600
+
+    private val buckets = intArrayOf(192, 256, 384, 512, 800, ORIGINAL_PX)
+
     private fun bucket(px: Int) = when {
         px <= 192 -> 192
+        px <= 256 -> 256
         px <= 384 -> 384
-        else -> 800
+        px <= 512 -> 512
+        px <= 1080 -> 800
+        else -> ORIGINAL_PX
     }
 
     private fun artKey(song: Song) = when {
@@ -131,7 +139,7 @@ object ArtCache {
     /** Forgets the cover of this song's album after its embedded picture changed. */
     fun invalidate(context: Context, song: Song) {
         val key = artKey(song)
-        for (b in intArrayOf(192, 384, 800)) {
+        for (b in buckets) {
             memory.remove("$key:$b")
             misses.remove("$key:$b")
             File(dir(context), "${key}_$b.jpg").delete()

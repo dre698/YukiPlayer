@@ -94,7 +94,7 @@ fun HomeTab(
         (favourites + pool.shuffled(Random(day))).distinctBy { it.id }.take(MIX_SIZE).shuffled(Random(day + 1))
     }
     // Kept for the whole day, so it doesn't reshuffle every time a song is played.
-    val dailyMix = remember(pool) { DailyMix.get(context, pool, plays, app.history.today()) }
+    val dailyMix = remember(pool, DailyMix.version) { DailyMix.get(context, pool, plays, app.history.today()) }
     val totalPlays = plays.sumOf { it.count }
     val totalMs = remember(plays, byId) { plays.sumOf { it.ms + (byId[it.id]?.durationMs ?: 0L) * it.base } }
     // The song with the most listening time (plays from before time tracking count by song length).

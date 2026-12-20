@@ -143,9 +143,11 @@ import com.dre698.yuki.player.data.BackupManager
 import com.dre698.yuki.player.data.BackupModule
 import com.dre698.yuki.player.data.BackupSection
 import com.dre698.yuki.player.data.BoolPref
+import com.dre698.yuki.player.data.DailyMix
 import com.dre698.yuki.player.data.IntPref
 import com.dre698.yuki.player.ui.components.MaxNavBarCorner
 import com.dre698.yuki.player.ui.components.navBarCornerOf
+import com.dre698.yuki.player.ui.theme.AlbumSeeds
 import com.dre698.yuki.player.ui.theme.MaxColorAccuracy
 import com.dre698.yuki.player.data.RescanPhase
 import com.dre698.yuki.player.data.RescanProgress
@@ -246,6 +248,9 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.History, "Recent backups", "Restore from a backup you made earlier"),
+    Hit(SettingsCategory.BACKUP, Icons.Rounded.Shuffle, "Regenerate daily mix", "Throw away today's mix and build a new one"),
+    Hit(SettingsCategory.BACKUP, Icons.Rounded.Brush, "Regenerate album colors", "Forget the picked cover colors so they are computed again"),
+    Hit(SettingsCategory.BACKUP, Icons.Rounded.Insights, "Recalculate stats", "Rebuild the day counts and streak from your listening history"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.RestartAlt, "Reset settings", "Back to the defaults. The app restarts."),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.SystemUpdate, "Check for updates", "Looks for a new version when the app opens"),
     Hit(SettingsCategory.ABOUT, Icons.Rounded.Update, "Check for updates now", "Shows what changed since your version"),
@@ -1002,11 +1007,70 @@ private fun BackupPage() {
             }
         }
     }
+    var confirmMaintenance by remember { mutableStateOf<MaintenanceAction?>(null) }
+    confirmMaintenance?.let { action ->
+        PredictiveAlertDialog(
+            onDismiss = { confirmMaintenance = null },
+            title = tr(action.dialogTitle),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    confirmMaintenance = null
+                    val message = when (action) {
+                        MaintenanceAction.DAILY_MIX -> {
+                            DailyMix.regenerate(context)
+                            "Daily mix regenerated"
+                        }
+                        MaintenanceAction.COLORS -> {
+                            AlbumSeeds.clear()
+                            "Album colors regenerated"
+                        }
+                        MaintenanceAction.STATS ->
+                            if (app.history.recalculate()) "Stats recalculated and repaired" else "Stats recalculated, nothing needed repair"
+                    }
+                    Toast.makeText(context, tr(message), Toast.LENGTH_SHORT).show()
+                }) { Text(tr(action.confirmLabel)) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmMaintenance = null }) { Text(tr("Cancel")) } },
+        ) {
+            Text(tr(action.body))
+        }
+    }
+    Section(tr("Maintenance")) {
+        MaintenanceAction.entries.forEach { action ->
+            ActionRow(tr(action.title), tr(action.subtitle), icon = action.icon) { confirmMaintenance = action }
+        }
+    }
     Section(tr("Reset")) {
         ActionRow(tr("Reset settings"), tr("Back to the defaults. The app restarts."), icon = Icons.Rounded.RestartAlt, destructive = true) {
             confirmReset = true
         }
     }
+}
+
+/** One-tap repairs for data that Yuki derives and keeps for a while. None of them deletes what you listened to. */
+private enum class MaintenanceAction(
+    val title: String,
+    val subtitle: String,
+    val dialogTitle: String,
+    val body: String,
+    val confirmLabel: String,
+    val icon: ImageVector,
+) {
+    DAILY_MIX(
+        "Regenerate daily mix", "Throw away today's mix and build a new one",
+        "Regenerate daily mix?", "Today's daily mix is replaced with a new pick of songs. It is kept for the rest of the day again.",
+        "Regenerate", Icons.Rounded.Shuffle,
+    ),
+    COLORS(
+        "Regenerate album colors", "Forget the picked cover colors so they are computed again",
+        "Regenerate album colors?", "The colors picked from covers are forgotten and computed again the next time a song plays. Your color settings stay.",
+        "Regenerate", Icons.Rounded.Brush,
+    ),
+    STATS(
+        "Recalculate stats", "Rebuild the day counts and streak from your listening history",
+        "Recalculate stats?", "Active days and the streak are rebuilt from the saved listening history and broken counters are repaired. Nothing you listened to is deleted.",
+        "Recalculate", Icons.Rounded.Insights,
+    ),
 }
 
 private fun BackupSection.icon(): ImageVector = when (this) {

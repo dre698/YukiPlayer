@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +38,16 @@ import kotlin.math.roundToInt
 object AlbumSeeds {
     private val cache = LruCache<Long, Int>(128)
     private const val NONE = 0
+
+    /** Goes up when the cached colors are dropped, so a player that is already showing re-picks its color. */
+    var version by mutableIntStateOf(0)
+        private set
+
+    /** Forgets every picked seed; they are computed again from the covers when next needed. */
+    fun clear() {
+        cache.evictAll()
+        version++
+    }
 
     // One entry per song and accuracy, so moving the slider does not hand back a color picked with the old value.
     private fun key(song: Song, accuracy: Int) = song.id * (MaxColorAccuracy + 1) + accuracy.coerceIn(0, MaxColorAccuracy)
@@ -96,7 +107,7 @@ fun AlbumTheme(
     val base = MaterialTheme.colorScheme
 
     var seed by remember { mutableStateOf(if (enabled && song != null) AlbumSeeds.peek(song, accuracy) else null) }
-    LaunchedEffect(song?.id, enabled, accuracy) {
+    LaunchedEffect(song?.id, enabled, accuracy, AlbumSeeds.version) {
         seed = if (enabled && song != null) AlbumSeeds.seed(context, song, accuracy) else null
     }
     val target = remember(seed, dark, base, paletteKey, spec) {

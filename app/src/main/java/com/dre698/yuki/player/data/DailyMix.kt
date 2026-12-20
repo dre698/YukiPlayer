@@ -1,6 +1,9 @@
 package com.dre698.yuki.player.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlin.random.Random
 
 /**
@@ -14,9 +17,24 @@ object DailyMix {
     /** Below this the library is probably still loading, so the result is not kept. */
     private const val MIN_POOL = 20
 
+    /** Goes up when the mix is regenerated, so screens showing it pick it up again. */
+    var version by mutableIntStateOf(0)
+        private set
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences("yuki_daily_mix", Context.MODE_PRIVATE)
+
+    /** Throws away today's mix and builds a different one; it is kept for the rest of the day again. */
+    fun regenerate(context: Context) {
+        val prefs = prefs(context)
+        prefs.edit().putInt("salt", prefs.getInt("salt", 0) + 1).remove("day").remove("ids").apply()
+        version++
+    }
+
     fun get(context: Context, pool: List<Song>, plays: List<Play>, day: Long): List<Song> {
         if (pool.isEmpty()) return emptyList()
-        val prefs = context.applicationContext.getSharedPreferences("yuki_daily_mix", Context.MODE_PRIVATE)
+        val prefs = prefs(context)
+        val salt = prefs.getInt("salt", 0)
         val byId = pool.associateBy { it.id }
         if (prefs.getLong("day", -1L) == day) {
             val ids = prefs.getString("ids", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }
@@ -24,7 +42,7 @@ object DailyMix {
             // Songs may have been deleted since; start over if too much of the list is gone.
             if (ids.isNotEmpty() && kept.size >= ids.size * 0.6) return kept
         }
-        val mix = generate(pool, plays, day)
+        val mix = generate(pool, plays, day, salt)
         if (pool.size >= MIN_POOL) {
             prefs.edit().putLong("day", day).putString("ids", mix.joinToString(",") { it.id.toString() }).apply()
         }
@@ -33,8 +51,8 @@ object DailyMix {
 
     private fun Song.mainArtist(): String = (artists.firstOrNull() ?: artist).lowercase()
 
-    internal fun generate(pool: List<Song>, plays: List<Play>, day: Long): List<Song> {
-        val rnd = Random(day * 7919L + 13L)
+    internal fun generate(pool: List<Song>, plays: List<Play>, day: Long, salt: Int = 0): List<Song> {
+        val rnd = Random(day * 7919L + 13L + salt * 104729L)
         val byId = pool.associateBy { it.id }
         val playedIds = plays.map { it.id }.toHashSet()
         val lastPlayed = plays.associate { it.id to it.at }
@@ -69,6 +87,6 @@ object DailyMix {
         return (favourites + rediscover + sameGenre + discovery + rest)
             .distinctBy { it.id }
             .take(SIZE)
-            .shuffled(Random(day + 99L))
+            .shuffled(Random(day + 99L + salt * 31L))
     }
 }

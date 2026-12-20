@@ -62,6 +62,33 @@ class PlayHistory(context: Context) {
 
     fun flush() = persist()
 
+    /**
+     * Rebuilds what is derived from the saved plays and repairs the counters: unusable entries are dropped, the
+     * active days include every day that has a play or listening time, and the streak is counted again.
+     * Plays and listening time are never removed. Returns true if anything had to be repaired.
+     */
+    fun recalculate(): Boolean {
+        val oldPlays = _plays.value
+        val oldDays = dayList
+        val oldDaily = _daily.value
+        val oldMs = _dailyMs.value
+
+        val plays = oldPlays
+            .filter { it.count > 0 }
+            .map { it.copy(ms = it.ms.coerceAtLeast(0L), base = it.base.coerceIn(0, it.count)) }
+        val daily = trim(oldDaily.filterValues { it > 0 })
+        val ms = trim(oldMs.filterValues { it > 0L })
+        val days = (oldDays + daily.keys + ms.keys).sorted().takeLast(MAX_DAYS).toSet()
+
+        _plays.value = plays
+        _daily.value = daily
+        _dailyMs.value = ms
+        dayList = days
+        _streak.value = countStreak(days)
+        persist()
+        return plays != oldPlays || daily != oldDaily || ms != oldMs || days != oldDays
+    }
+
     /** Reads everything again, after a restore wrote the preferences. */
     fun reload() {
         _plays.value = load()

@@ -28,7 +28,7 @@ fun DailyMixScreen(
     val plays by app.history.plays.collectAsStateWithLifecycle()
     val remote = remember(plays) { app.yt.remote.all() }
     val pool = remember(songs, remote) { songs + remote }
-    val mix = remember(pool) { DailyMix.get(context, pool, plays, app.history.today()) }
+    val mix = remember(pool, DailyMix.version) { DailyMix.get(context, pool, plays, app.history.today()) }
     DetailScreen(
         tr("Daily mix"), "${mix.size} ${tr("songs")} · ${tr("Fresh every day")}", mix,
         currentId, isPlaying, actions, bottomPadding, onBack,

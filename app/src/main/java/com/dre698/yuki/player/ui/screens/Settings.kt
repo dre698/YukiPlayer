@@ -213,7 +213,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Sync, "Full rescan", "Ask Android to scan storage for audio files again"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.RestartAlt, "Rebuild library", "Full rescan and forget every cached cover"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Cover cache limit", "The oldest covers are deleted when the cache grows past this; they load again when needed"),
-    Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Cover carousel", "Show the previous and next covers beside the current one"),
+    Hit(SettingsCategory.PLAYER, Icons.Rounded.ViewCarousel, "Carousel style", "Which covers show beside the current one"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.HighQuality, "Cover resolution", "How sharp the cover is in the player"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Info, "File info", "Show sample rate, bitrate and codec under the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Fullscreen, "Immersive lyrics", "Hide the controls while lyrics are open and idle"),
@@ -550,7 +550,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
 private fun PlayerPage() {
     val settings = LocalContext.current.yuki.settings
     Section(tr("Cover")) {
-        SwitchRow(tr("Cover carousel"), tr("Show the previous and next covers beside the current one"), settings.coverCarousel, Icons.Rounded.ViewCarousel)
+        CarouselStylePicker(settings.carouselStyle)
         ArtQualityPicker(settings.artQuality)
         SwitchRow(tr("File info"), tr("Show sample rate, bitrate and codec under the seek bar"), settings.showFileInfo, Icons.Rounded.Info)
     }
@@ -1193,6 +1193,20 @@ private fun ArtCacheLimitPicker(pref: IntPref) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Which covers show beside the current one in the player. */
+@Composable
+private fun CarouselStylePicker(pref: StringPref) {
+    val style by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.ViewCarousel, tr("Carousel style"), tr("Which covers show beside the current one"))
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(
+            listOf("none" to tr("No peek"), "one" to tr("One peek"), "both" to tr("Both sides")),
+            style,
+        ) { pref.set(it) }
     }
 }
 

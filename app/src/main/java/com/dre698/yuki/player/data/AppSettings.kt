@@ -142,7 +142,8 @@ class AppSettings(context: Context) {
 
     val dynamicColor = BoolPref(prefs, "dynamic_color", true)
     val albumTheme = BoolPref(prefs, "album_theme", true)
-    val coverCarousel = BoolPref(prefs, "cover_carousel", true)
+    /** What shows beside the current cover in the player: "none", "one" (only the next cover) or "both". Starts from the old on/off switch. */
+    val carouselStyle = StringPref(prefs, "carousel_style", if (prefs.getBoolean("cover_carousel", true)) "both" else "none")
 
     /** Folders whose songs (subfolders included) are left out of the library. */
     val excludedFolders = StringListPref(prefs, "excluded_folders", emptyList())

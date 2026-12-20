@@ -41,7 +41,7 @@ import com.dre698.yuki.player.yuki
 import kotlin.math.abs
 
 /**
- * Cover carousel over the play queue: the previous and next covers peek in from the sides, swiping
+ * Cover carousel over the play queue: depending on the carousel style the previous and/or next cover peeks in, swiping
  * changes the song, and any other song change slides the carousel along.
  */
 @Composable
@@ -53,7 +53,9 @@ internal fun ArtCarousel(
 ) {
     val app = LocalContext.current.yuki
     val controller = app.controller
-    val peek by app.settings.coverCarousel.flow.collectAsStateWithLifecycle()
+    val style by app.settings.carouselStyle.flow.collectAsStateWithLifecycle()
+    val peek = style != "none"
+    val onePeek = style == "one"
     val artPx by app.settings.artQuality.flow.collectAsStateWithLifecycle()
     val entries by controller.queueOrder.collectAsStateWithLifecycle()
     val index by controller.queueIndex.collectAsStateWithLifecycle()
@@ -123,7 +125,12 @@ internal fun ArtCarousel(
                         scaleY = zoom
                         // A shrunk neighbor is pulled toward the middle so its edge still peeks in.
                         if (peek) translationX = offset * size.width * (1f - zoom) / 2f
-                        alpha = if (peek) 1f - 0.4f * away else 1f
+                        // With one peek only the next cover shows: the previous one fades in as it is swiped to and is gone at rest.
+                        alpha = when {
+                            !peek -> 1f
+                            onePeek && page < pager.currentPage -> 1f - away
+                            else -> 1f - 0.4f * away
+                        }
                     }
                     .shadow(elevation = 16.dp, shape = shape, clip = false),
                 shape,

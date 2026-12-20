@@ -520,7 +520,11 @@ private fun MainContent() {
     val compactBars by app.settings.compactBars.flow.collectAsStateWithLifecycle()
     val smoothCorners = smoothCornersEnabled()
     val navCorner = navBarCorner(compactBars)
-    val barBlock = navInset + 12.dp + if (compactBars) 56.dp else 64.dp
+    val fullWidthNav by app.settings.navFullWidth.flow.collectAsStateWithLifecycle()
+    // A floating bar keeps a gap under it; a full width one sits on the screen edge.
+    val barGap = if (fullWidthNav) 0.dp else 12.dp
+    val barEdge = if (fullWidthNav) 0.dp else 12.dp
+    val barBlock = navInset + barGap + if (compactBars) 56.dp else 64.dp
     val bottomPadding = barBlock + if (current != null) (if (compactBars) 84.dp else 100.dp) else 16.dp
 
     // Back from another tab drags the page transition to Home. Declared before the pages so a search bar
@@ -719,8 +723,8 @@ private fun MainContent() {
                     morphing = playerActive,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(start = 12.dp, end = 12.dp, bottom = barBlock + 2.dp)
-                        .widthIn(max = 400.dp)
+                        .padding(start = barEdge, end = barEdge, bottom = barBlock + 2.dp)
+                        .then(if (fullWidthNav) Modifier else Modifier.widthIn(max = 400.dp))
                         .onGloballyPositioned { miniRect = it.boundsInRoot() }
                         // The full player takes over from the first frame: its title, artist, bar, buttons and cover are the mini player's own pieces moved, so the mini one must not show next to them.
                         // Switched, not faded: the full player already sits on it, solid and identical, so there is nothing to blend.
@@ -739,9 +743,11 @@ private fun MainContent() {
             },
             attached = current != null,
             compact = compactBars,
+            fullWidth = fullWidthNav,
+            bottomInset = navInset,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 12.dp, end = 12.dp, bottom = navInset + 12.dp)
+                .padding(start = barEdge, end = barEdge, bottom = if (fullWidthNav) 0.dp else navInset + 12.dp)
                 .graphicsLayer { translationY = expansion.value * (navInset.toPx() + 100.dp.toPx()) },
         )
 

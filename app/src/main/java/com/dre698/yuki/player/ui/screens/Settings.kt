@@ -192,6 +192,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ViewAgenda, "Compact bars", "A smaller navigation bar and mini player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Home, "Start tab", "The tab the app opens on"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.TouchApp, "Tap background to close player", "Tapping an empty spot of the full player closes it"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Fullscreen, "Bar style", "A floating capsule or a bar across the whole screen width"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Bar corner radius", "Match the nav bar and mini player to your screen corners"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Smooth corners", "Squircle corners on the nav bar and the player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.UnfoldMore, "Show scrollbar", "The draggable scroll handle on long lists"),
@@ -431,6 +432,7 @@ private fun AppearancePage() {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)
         SwitchRow(tr("Scrolling title"), tr("Long titles scroll instead of being cut off"), settings.marqueeText, Icons.Rounded.SwapHoriz)
         SwitchRow(tr("Tap background to close player"), tr("Tapping an empty spot of the full player closes it"), settings.tapBackgroundCloses, Icons.Rounded.TouchApp)
+        NavBarStylePicker(settings.navFullWidth)
         NavBarCornerPicker(settings.navBarCorner, settings.compactBars)
         SwitchRow(tr("Smooth corners"), tr("Squircle corners on the nav bar and the player"), settings.smoothCorners, Icons.Rounded.RoundedCorner)
         SwitchRow(tr("Show scrollbar"), tr("The draggable scroll handle on long lists"), settings.showScrollbar, Icons.Rounded.UnfoldMore)
@@ -1232,6 +1234,23 @@ private fun FadePicker(pref: IntPref) {
         ChoiceGroup(listOf(0, 3, 6, 9, 12).map { it to if (it == 0) tr("Off") else "${it}s" }, seconds) { pref.set(it) }
         Text(
             tr("Fade out the end of a song and fade in the next"),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Floating capsule or a bar across the whole screen width. */
+@Composable
+private fun NavBarStylePicker(pref: BoolPref) {
+    val fullWidth by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Fullscreen, tr("Bar style"), null)
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(listOf(false to tr("Default"), true to tr("Full width")), fullWidth) { pref.set(it) }
+        Text(
+            tr("A floating capsule or a bar across the whole screen width"),
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

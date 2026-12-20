@@ -85,6 +85,9 @@ class AppSettings(context: Context) {
     /** The draggable scroll handle on long lists. */
     val showScrollbar = BoolPref(prefs, "show_scrollbar", true)
 
+    /** The nav bar spans the whole screen width and sits flush at the bottom, instead of floating as a capsule. */
+    val navFullWidth = BoolPref(prefs, "nav_full_width", false)
+
     /** Corner radius in dp of the nav bar and the mini player; below 0 means the default for the bar size. */
     val navBarCorner = IntPref(prefs, "nav_bar_corner", -1)
 

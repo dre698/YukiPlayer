@@ -75,6 +75,9 @@ fun FloatingNavBar(
     attached: Boolean = false,
     /** A smaller bar: shorter, with a smaller icon and corners. */
     compact: Boolean = false,
+    /** Spans the whole width with square bottom corners; the bar reaches the screen edge and its items stay above [bottomInset]. */
+    fullWidth: Boolean = false,
+    bottomInset: Dp = 0.dp,
 ) {
     if (destinations.isEmpty()) return
 
@@ -120,8 +123,12 @@ fun FloatingNavBar(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier.width(maxWidth.coerceAtMost(BarMaxWidth)),
-            shape = cornerShape(smooth, topStart = topCorner, topEnd = topCorner, bottomEnd = barCorner, bottomStart = barCorner),
+            modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier.width(maxWidth.coerceAtMost(BarMaxWidth)),
+            shape = if (fullWidth) {
+                cornerShape(smooth, topStart = topCorner, topEnd = topCorner, bottomEnd = 0.dp, bottomStart = 0.dp)
+            } else {
+                cornerShape(smooth, topStart = topCorner, topEnd = topCorner, bottomEnd = barCorner, bottomStart = barCorner)
+            },
             color = barColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
@@ -130,6 +137,7 @@ fun FloatingNavBar(
             Layout(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(bottom = if (fullWidth) bottomInset else 0.dp)
                     .height(barHeight)
                     .padding(BarPadding)
                     .selectableGroup(),

@@ -107,6 +107,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -141,6 +142,8 @@ import com.dre698.yuki.player.data.BackupModule
 import com.dre698.yuki.player.data.BackupSection
 import com.dre698.yuki.player.data.BoolPref
 import com.dre698.yuki.player.data.IntPref
+import com.dre698.yuki.player.ui.components.MaxNavBarCorner
+import com.dre698.yuki.player.ui.components.navBarCornerOf
 import com.dre698.yuki.player.data.RescanPhase
 import com.dre698.yuki.player.data.RescanProgress
 import com.dre698.yuki.player.data.StringPref
@@ -189,6 +192,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ViewAgenda, "Compact bars", "A smaller navigation bar and mini player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Home, "Start tab", "The tab the app opens on"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.TouchApp, "Tap background to close player", "Tapping an empty spot of the full player closes it"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Bar corner radius", "Match the nav bar and mini player to your screen corners"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Smooth corners", "Squircle corners on the nav bar and the player"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.UnfoldMore, "Show scrollbar", "The draggable scroll handle on long lists"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.SwapHoriz, "Scrolling title", "Long titles scroll instead of being cut off"),
@@ -427,6 +431,7 @@ private fun AppearancePage() {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)
         SwitchRow(tr("Scrolling title"), tr("Long titles scroll instead of being cut off"), settings.marqueeText, Icons.Rounded.SwapHoriz)
         SwitchRow(tr("Tap background to close player"), tr("Tapping an empty spot of the full player closes it"), settings.tapBackgroundCloses, Icons.Rounded.TouchApp)
+        NavBarCornerPicker(settings.navBarCorner, settings.compactBars)
         SwitchRow(tr("Smooth corners"), tr("Squircle corners on the nav bar and the player"), settings.smoothCorners, Icons.Rounded.RoundedCorner)
         SwitchRow(tr("Show scrollbar"), tr("The draggable scroll handle on long lists"), settings.showScrollbar, Icons.Rounded.UnfoldMore)
     }
@@ -1231,6 +1236,31 @@ private fun FadePicker(pref: IntPref) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** A slider for the corner radius of the nav bar and mini player; the bar behind the page shows each change as it is made. */
+@Composable
+private fun NavBarCornerPicker(pref: IntPref, compactPref: BoolPref) {
+    val stored by pref.flow.collectAsStateWithLifecycle()
+    val compact by compactPref.flow.collectAsStateWithLifecycle()
+    val value = navBarCornerOf(stored, compact).value.toInt()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                RowHeader(Icons.Rounded.RoundedCorner, tr("Bar corner radius"), tr("Match the nav bar and mini player to your screen corners"))
+            }
+            Text("${value}dp", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { v -> v.toInt().let { if (it != value) pref.set(it) } },
+            valueRange = 0f..MaxNavBarCorner.toFloat(),
+            steps = MaxNavBarCorner - 1,
+        )
+        if (stored >= 0) {
+            TextButton(onClick = { pref.set(-1) }) { Text(tr("Reset")) }
+        }
     }
 }
 

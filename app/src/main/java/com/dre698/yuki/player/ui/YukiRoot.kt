@@ -140,6 +140,7 @@ import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.yuki
 import com.dre698.yuki.player.ui.components.FloatingNavBar
 import com.dre698.yuki.player.ui.components.cornerShape
+import com.dre698.yuki.player.ui.components.navBarCorner
 import com.dre698.yuki.player.ui.components.smoothCornersEnabled
 import com.dre698.yuki.player.ui.components.translated
 import com.dre698.yuki.player.ui.components.NavDestination
@@ -518,6 +519,7 @@ private fun MainContent() {
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val compactBars by app.settings.compactBars.flow.collectAsStateWithLifecycle()
     val smoothCorners = smoothCornersEnabled()
+    val navCorner = navBarCorner(compactBars)
     val barBlock = navInset + 12.dp + if (compactBars) 56.dp else 64.dp
     val bottomPadding = barBlock + if (current != null) (if (compactBars) 84.dp else 100.dp) else 16.dp
 
@@ -782,7 +784,7 @@ private fun MainContent() {
                             val t0 = if (m.isEmpty) h else m.top
                             val r0 = if (m.isEmpty) w else m.right
                             val b0 = if (m.isEmpty) h else m.bottom
-                            val miniCorner = (if (compactBars) 28.dp else 32.dp).toPx()
+                            val miniCorner = navCorner.toPx()
                             // At 0 it is only being warmed up: nothing is drawn and nothing takes touches.
                             shape = if (f <= HANDOFF_EPS) RevealShape(0f, 0f, 0f, 0f, 0f, 0f, false) else RevealShape(
                                 mix(l0, 0f, f), mix(t0, 0f, f), mix(r0, w, f), mix(b0, h, f),

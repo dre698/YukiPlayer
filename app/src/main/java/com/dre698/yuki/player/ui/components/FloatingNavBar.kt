@@ -53,11 +53,9 @@ private val BarPadding = 4.dp
 private val BarMaxWidth = 400.dp
 private val IconSize = 24.dp
 private val LabelGap = 8.dp
-private val BarCorner = 32.dp
 
 private val CompactBarHeight = 56.dp
 private val CompactIconSize = 22.dp
-private val CompactBarCorner = 28.dp
 
 /** The spring may overshoot a little past 1 for a soft bounce, but never below 0. */
 private const val MaxExpansion = 1.1f
@@ -82,7 +80,8 @@ fun FloatingNavBar(
 
     val barHeight = if (compact) CompactBarHeight else BarHeight
     val iconSize = if (compact) CompactIconSize else IconSize
-    val barCorner = if (compact) CompactBarCorner else BarCorner
+    // A corner bigger than half the bar would only squash into a pill, and the smooth shape does not clamp it.
+    val barCorner = navBarCorner(compact).coerceAtMost(barHeight / 2)
     val smooth = smoothCornersEnabled()
 
     val barColor = MaterialTheme.colorScheme.surfaceContainerHigh

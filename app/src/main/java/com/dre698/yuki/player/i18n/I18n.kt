@@ -139,6 +139,8 @@ object I18n {
         "A smaller navigation bar and mini player" to "Bar navigasi dan mini player yang lebih kecil",
         "Scrolling title" to "Judul berjalan",
         "Tap background to close player" to "Ketuk latar untuk menutup player",
+        "Bar corner radius" to "Radius sudut bar",
+        "Match the nav bar and mini player to your screen corners" to "Samakan bar navigasi dan mini player dengan sudut layar",
         "Smooth corners" to "Sudut halus",
         "Squircle corners on the nav bar and the player" to "Sudut squircle di bar navigasi dan player",
         "Show scrollbar" to "Tampilkan scrollbar",

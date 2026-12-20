@@ -85,6 +85,9 @@ class AppSettings(context: Context) {
     /** The draggable scroll handle on long lists. */
     val showScrollbar = BoolPref(prefs, "show_scrollbar", true)
 
+    /** Corner radius in dp of the nav bar and the mini player; below 0 means the default for the bar size. */
+    val navBarCorner = IntPref(prefs, "nav_bar_corner", -1)
+
     /** Squircle corners (continuous curvature) on the nav bar and the player instead of plain circular arcs. */
     val smoothCorners = BoolPref(prefs, "smooth_corners", false)
 

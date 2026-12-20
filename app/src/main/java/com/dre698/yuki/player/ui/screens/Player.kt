@@ -23,6 +23,7 @@ import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import com.dre698.yuki.player.ui.components.cornerShape
+import com.dre698.yuki.player.ui.components.navBarCorner
 import com.dre698.yuki.player.ui.components.smoothCornersEnabled
 import com.dre698.yuki.player.ui.components.MarqueeText
 import com.dre698.yuki.player.ui.components.PredictiveSeekBack
@@ -221,6 +222,7 @@ fun MiniPlayer(
     val position by controller.positionMs.collectAsStateWithLifecycle()
     val duration by controller.durationMs.collectAsStateWithLifecycle()
     val smooth = smoothCornersEnabled()
+    val topCorner = navBarCorner(compact)
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
@@ -260,7 +262,7 @@ fun MiniPlayer(
                 },
             ),
         // Square bottom corners: the nav bar docks flush underneath.
-        shape = cornerShape(smooth, topStart = if (compact) 28.dp else 32.dp, topEnd = if (compact) 28.dp else 32.dp, bottomEnd = 0.dp, bottomStart = 0.dp),
+        shape = cornerShape(smooth, topStart = topCorner, topEnd = topCorner, bottomEnd = 0.dp, bottomStart = 0.dp),
         color = scheme.primaryContainer,
         tonalElevation = 4.dp,
         shadowElevation = 6.dp,

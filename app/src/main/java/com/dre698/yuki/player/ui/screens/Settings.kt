@@ -137,6 +137,8 @@ import com.dre698.yuki.player.data.BackupModule
 import com.dre698.yuki.player.data.BackupSection
 import com.dre698.yuki.player.data.BoolPref
 import com.dre698.yuki.player.data.IntPref
+import com.dre698.yuki.player.data.RescanPhase
+import com.dre698.yuki.player.data.RescanProgress
 import com.dre698.yuki.player.data.StringPref
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.stream.AudioQuality
@@ -456,7 +458,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     // false: full rescan, true: rebuild; null: no dialog.
     var confirmRescan by remember { mutableStateOf<Boolean?>(null) }
     var rescanBusy by remember { mutableStateOf<String?>(null) }
-    var rescanProgress by remember { mutableFloatStateOf(0f) }
+    var rescanProgress by remember { mutableStateOf(RescanProgress(RescanPhase.FINDING)) }
     confirmRescan?.let { rebuild ->
         PredictiveAlertDialog(
             onDismiss = { confirmRescan = null },
@@ -464,7 +466,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
             confirmButton = {
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     confirmRescan = null
-                    rescanProgress = 0f
+                    rescanProgress = RescanProgress(if (rebuild) RescanPhase.CLEARING else RescanPhase.FINDING)
                     rescanBusy = if (rebuild) tr("Rebuilding library") else tr("Rescanning storage")
                     scope.launch {
                         val n = runCatching { app.rescanLibrary(rebuild) { rescanProgress = it } }.getOrNull()
@@ -483,7 +485,14 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     }
     rescanBusy?.let { title ->
         PredictiveAlertDialog(onDismiss = {}, title = title, confirmButton = {}, dismissButton = {}) {
-            LinearWavyProgressIndicator(progress = { rescanProgress }, modifier = Modifier.fillMaxWidth())
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(rescanProgress.label(), style = MaterialTheme.typography.bodyMedium)
+                    Text("${(rescanProgress.overall * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.height(12.dp))
+                LinearWavyProgressIndicator(progress = { rescanProgress.overall }, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
     Section(tr("Folders")) {
@@ -1113,6 +1122,14 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {
     RowFrame(icon, title, subtitle, onClick = onClick, destructive = destructive)
+}
+
+/** The line above the bar while a rescan runs. */
+private fun RescanProgress.label(): String = when (phase) {
+    RescanPhase.CLEARING -> tr("Clearing covers")
+    RescanPhase.FINDING -> tr("Looking for audio files")
+    RescanPhase.SCANNING -> tr("Scanning files") + if (total > 0) " · $done / $total" else ""
+    RescanPhase.LOADING -> tr("Loading library")
 }
 
 /** How much disk the cached album covers may use. */

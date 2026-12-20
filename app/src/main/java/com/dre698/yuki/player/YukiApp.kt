@@ -8,6 +8,8 @@ import com.dre698.yuki.player.data.DownloadStore
 import com.dre698.yuki.player.download.Downloads
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.MediaRepository
+import com.dre698.yuki.player.data.RescanPhase
+import com.dre698.yuki.player.data.RescanProgress
 import com.dre698.yuki.player.data.PlayHistory
 import com.dre698.yuki.player.i18n.I18n
 import com.dre698.yuki.player.i18n.tr
@@ -176,10 +178,15 @@ class YukiApp : Application() {
      * Asks Android to scan storage again, then reloads the library. [rebuild] also forgets every
      * cached cover first. Returns the number of songs afterwards.
      */
-    suspend fun rescanLibrary(rebuild: Boolean, onProgress: (Float) -> Unit = {}): Int {
-        if (rebuild) ArtCache.clearAll(this)
+    suspend fun rescanLibrary(rebuild: Boolean, onProgress: (RescanProgress) -> Unit = {}): Int {
+        if (rebuild) {
+            onProgress(RescanProgress(RescanPhase.CLEARING))
+            ArtCache.clearAll(this)
+        }
         repo.rescanStorage(onProgress)
+        onProgress(RescanProgress(RescanPhase.LOADING))
         withContext(Dispatchers.Main.immediate) { libraryLock.withLock { reloadLibrary() } }
+        onProgress(RescanProgress(RescanPhase.LOADING, 1f))
         return repo.songs.value.size
     }
 }

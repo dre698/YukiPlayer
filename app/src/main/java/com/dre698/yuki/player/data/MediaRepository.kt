@@ -15,6 +15,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The steps of a rescan; each owns a slice [from]..[to] of the overall progress bar. */
+enum class RescanPhase(val from: Float, val to: Float) {
+    CLEARING(0f, 0.05f),
+    FINDING(0.05f, 0.15f),
+    SCANNING(0.15f, 0.9f),
+    LOADING(0.9f, 1f),
+}
+
+/** Where a rescan stands: the [phase], how far through it ([fraction], 0..1) and the files done of [total]. */
+data class RescanProgress(val phase: RescanPhase, val fraction: Float = 0f, val done: Int = 0, val total: Int = 0) {
+    val overall: Float get() = phase.from + (phase.to - phase.from) * fraction.coerceIn(0f, 1f)
+}
+
 internal fun folderOf(path: String?): String? = path?.substringBeforeLast('/', "")?.ifEmpty { null }
 
 internal fun isInside(folder: String, parent: String): Boolean = folder == parent || folder.startsWith("$parent/")
@@ -150,15 +163,15 @@ class MediaRepository(
     /**
      * Asks Android's media scanner to look at storage again: every audio file found on the device
      * plus every path already known, so files that were deleted drop out of MediaStore. [onProgress]
-     * gets 0..1. Call [refresh] afterwards to pick up the result.
+     * gets the current step. Call [refresh] afterwards to pick up the result.
      */
-    suspend fun rescanStorage(onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
+    suspend fun rescanStorage(onProgress: (RescanProgress) -> Unit = {}) = withContext(Dispatchers.IO) {
         val paths = LinkedHashSet<String>()
         _scanned.value.forEach { s -> s.path?.let { paths.add(it) } }
-        onProgress(0.05f)
+        onProgress(RescanProgress(RescanPhase.FINDING))
         walkAudio(Environment.getExternalStorageDirectory(), 0, paths)
-        onProgress(0.15f)
         val all = paths.toList()
+        onProgress(RescanProgress(RescanPhase.SCANNING, 0f, 0, all.size))
         var done = 0
         for (batch in all.chunked(100)) {
             val left = AtomicInteger(batch.size)
@@ -168,9 +181,8 @@ class MediaRepository(
             }
             withTimeoutOrNull(30_000L) { finished.await() }
             done += batch.size
-            onProgress(0.15f + 0.85f * done / all.size)
+            onProgress(RescanProgress(RescanPhase.SCANNING, done.toFloat() / all.size, done, all.size))
         }
-        onProgress(1f)
     }
 
     /** Audio files under [dir], skipping hidden folders, folders with a .nomedia file and Android/. */

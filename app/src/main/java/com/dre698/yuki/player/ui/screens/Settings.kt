@@ -186,6 +186,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show in the player"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.FolderOff, "Excluded folders", "Hide songs from chosen folders"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Face, "Artist photos", "Download photos from Deezer"),
+    Hit(SettingsCategory.LIBRARY, Icons.Rounded.AccountCircle, "Group by album artist", "List collaboration albums under the album artist (Android 11 and up)"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Minimum songs per album", "Hide albums with fewer songs than this from the album lists. The songs stay in your library"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
@@ -453,6 +454,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     }
     Section(tr("Artists")) {
         SwitchRow(tr("Artist photos"), tr("Download photos from Deezer"), settings.artistPhotos, Icons.Rounded.Face)
+        SwitchRow(tr("Group by album artist"), tr("List collaboration albums under the album artist (Android 11 and up)"), settings.groupByAlbumArtist, Icons.Rounded.AccountCircle)
         ActionRow(tr("Artist separators"), tr("How tags with several artists are split"), Icons.Rounded.CallSplit, onClick = onOpenArtistSeparators)
         ActionRow(tr("Clear artist photos"), tr("Removes downloaded photos"), icon = Icons.Rounded.DeleteSweep) {
             ArtistImages.clear(context)

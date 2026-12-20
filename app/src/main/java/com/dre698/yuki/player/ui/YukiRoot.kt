@@ -130,6 +130,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dre698.yuki.player.data.Album
+import com.dre698.yuki.player.data.albumDisplayArtist
 import com.dre698.yuki.player.data.Artist
 import com.dre698.yuki.player.data.Folder
 import com.dre698.yuki.player.data.Genre
@@ -427,10 +428,11 @@ private fun MainContent() {
     var infoTarget by remember { mutableStateOf<InfoTarget?>(null) }
 
     val minTracks by app.settings.minTracksPerAlbum.flow.collectAsStateWithLifecycle()
-    val albums = remember(songs, minTracks) {
+    val groupByAlbumArtist by app.settings.groupByAlbumArtist.flow.collectAsStateWithLifecycle()
+    val albums = remember(songs, minTracks, groupByAlbumArtist) {
         songs.groupBy { it.albumId }
             .filterValues { it.size >= minTracks }
-            .map { (id, list) -> Album(id, list.first().album, list.first().artist, list.sortedBy { it.trackNo }) }
+            .map { (id, list) -> Album(id, list.first().album, albumDisplayArtist(list, groupByAlbumArtist), list.sortedBy { it.trackNo }) }
             .sortedBy { it.name.lowercase() }
     }
     val artists = remember(songs) {

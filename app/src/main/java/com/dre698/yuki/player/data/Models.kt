@@ -24,7 +24,18 @@ data class Song(
     val year: Int = 0,
     /** Genre tag from the file; blank when unknown (and always blank below Android 11). */
     val genre: String = "",
+    /** Album artist tag (Android 11 and up); blank when the file has none. */
+    val albumArtist: String = "",
 )
+
+/** The artist shown for an album: its album artist tag when asked for and present, else the artist of its first song. */
+fun albumDisplayArtist(songs: List<Song>, preferAlbumArtist: Boolean): String {
+    if (preferAlbumArtist) {
+        songs.map { it.albumArtist }.filter { it.isNotBlank() }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.let { return it }
+    }
+    return songs.first().artist
+}
 
 data class Album(val id: Long, val name: String, val artist: String, val songs: List<Song>)
 

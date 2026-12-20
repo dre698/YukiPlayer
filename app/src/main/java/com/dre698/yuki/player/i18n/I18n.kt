@@ -376,6 +376,8 @@ object I18n {
         "Next up" to "Berikutnya",
         "Played" to "Sudah diputar",
         "Filtering" to "Penyaringan",
+        "Group by album artist" to "Kelompokkan menurut artis album",
+        "List collaboration albums under the album artist (Android 11 and up)" to "Tampilkan album kolaborasi di bawah artis album (Android 11 ke atas)",
         "Minimum song length" to "Durasi lagu minimum",
         "Minimum songs per album" to "Jumlah lagu minimum per album",
         "Hide albums with fewer songs than this from the album lists. The songs stay in your library" to "Sembunyikan album yang lagunya lebih sedikit dari ini dari daftar album. Lagunya tetap ada di library",

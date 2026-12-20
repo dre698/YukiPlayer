@@ -6,6 +6,7 @@ import androidx.media3.common.MediaMetadata
 import com.dre698.yuki.player.YukiApp
 import com.dre698.yuki.player.data.DailyMix
 import com.dre698.yuki.player.data.Song
+import com.dre698.yuki.player.data.albumDisplayArtist
 import com.dre698.yuki.player.i18n.tr
 
 /**
@@ -30,9 +31,11 @@ class BrowseTree(private val app: YukiApp) {
         )
         parent == ALBUMS -> songs.groupBy { it.albumId }.values
             .filter { it.size >= app.settings.minTracksPerAlbum.flow.value }
-            .map { it.first() }
-            .sortedBy { it.album.lowercase() }
-            .map { folder("$ALBUM_PREFIX${it.albumId}", it.album, it.artist, art = artOf(it)) }
+            .sortedBy { it.first().album.lowercase() }
+            .map { list ->
+                val first = list.first()
+                folder("$ALBUM_PREFIX${first.albumId}", first.album, albumDisplayArtist(list, app.settings.groupByAlbumArtist.flow.value), art = artOf(first))
+            }
         parent == ARTISTS -> artistNames().map { folder("$ARTIST_PREFIX$it", it) }
         parent == PLAYLISTS -> app.playlists.playlists.value
             .map { folder("$PLAYLIST_PREFIX${it.id}", it.name, "${it.songIds.size} ${tr("songs")}") }

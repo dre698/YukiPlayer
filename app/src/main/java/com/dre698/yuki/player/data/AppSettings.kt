@@ -135,6 +135,9 @@ class AppSettings(context: Context) {
     /** Albums with fewer songs than this are left out of the album lists; 1 shows every album. */
     val minTracksPerAlbum = IntPref(prefs, "min_tracks_per_album", 1)
 
+    /** Lists a song under its album artist too, and shows the album artist on albums, so collaboration albums sit under the main artist. */
+    val groupByAlbumArtist = BoolPref(prefs, "group_by_album_artist", false)
+
     /** Palette style of the cover colors: tonal_spot, vibrant, expressive or fruit_salad. */
     val albumPalette = StringPref(prefs, "album_palette", "tonal_spot")
 

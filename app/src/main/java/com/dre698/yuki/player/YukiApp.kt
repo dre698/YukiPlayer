@@ -126,7 +126,8 @@ class YukiApp : Application() {
                 settings.artistDelimiters.flow,
                 settings.artistWordDelimiters.flow,
                 settings.artistFromTitle.flow,
-            ) { a, b, c -> Triple(a, b, c) }
+                settings.groupByAlbumArtist.flow,
+            ) { a, b, c, d -> Pair(Triple(a, b, c), d) }
                 .drop(1)
                 .debounce(300)
                 .collect { controller.setLibrary(repo.resplit() + yt.remote.all()) }

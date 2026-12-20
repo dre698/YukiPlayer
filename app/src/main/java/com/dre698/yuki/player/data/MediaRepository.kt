@@ -29,17 +29,23 @@ class MediaRepository(
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded
 
-    private fun artistsOf(artist: String, title: String): List<String> = ArtistSplit.collect(
-        rawArtist = artist,
-        title = title,
-        delimiters = settings.artistDelimiters.flow.value,
-        words = settings.artistWordDelimiters.flow.value,
-        extractFromTitle = settings.artistFromTitle.flow.value,
-    )
+    private fun artistsOf(artist: String, title: String, albumArtist: String = ""): List<String> {
+        val names = ArtistSplit.collect(
+            rawArtist = artist,
+            title = title,
+            delimiters = settings.artistDelimiters.flow.value,
+            words = settings.artistWordDelimiters.flow.value,
+            extractFromTitle = settings.artistFromTitle.flow.value,
+        )
+        if (!settings.groupByAlbumArtist.flow.value || albumArtist.isBlank() || albumArtist.equals("various artists", ignoreCase = true)) return names
+        // The album artist goes first, so it is the main artist of every song on the album.
+        val main = ArtistSplit.split(albumArtist, settings.artistDelimiters.flow.value, settings.artistWordDelimiters.flow.value)
+        return (main + names).distinctBy { it.lowercase() }
+    }
 
     /** Re-applies the artist separators to the songs already loaded. */
     suspend fun resplit(): List<Song> = withContext(Dispatchers.Default) {
-        _scanned.value = _scanned.value.map { it.copy(artists = artistsOf(it.artist, it.title)) }
+        _scanned.value = _scanned.value.map { it.copy(artists = artistsOf(it.artist, it.title, it.albumArtist)) }
         publish()
     }
 
@@ -74,7 +80,7 @@ class MediaRepository(
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.YEAR,
-        ) + if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE) else emptyArray()
+        ) + if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.ALBUM_ARTIST) else emptyArray()
         // Downloaded songs are always listed: the scanner can fail to read the length of a fragmented m4a.
         val downloaded = downloads.ids()
         val selection = "(${MediaStore.Audio.Media.IS_MUSIC} != 0)" +
@@ -91,10 +97,12 @@ class MediaRepository(
             val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val iYear = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
             val iGenre = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
+            val iAlbumArtist = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 val title = c.getString(iTitle).orUnknown("Unknown title")
                 val artist = c.getString(iArtist).orUnknown("Unknown artist")
+                val albumArtist = if (iAlbumArtist >= 0) c.getString(iAlbumArtist).orEmpty().trim() else ""
                 var song = Song(
                     id = id,
                     title = title,
@@ -105,10 +113,11 @@ class MediaRepository(
                     uri = ContentUris.withAppendedId(collection, id),
                     path = c.getString(iData),
                     trackNo = c.getInt(iTrack) % 1000,
-                    artists = artistsOf(artist, title),
+                    artists = artistsOf(artist, title, albumArtist),
                     addedAt = c.getLong(iAdded),
                     year = c.getInt(iYear),
                     genre = if (iGenre >= 0) cleanGenre(c.getString(iGenre)) else "",
+                    albumArtist = albumArtist,
                 )
                 // Downloaded files carry no tags or cover: use what YouTube Music said about them.
                 downloads.meta(id)?.let { m ->

@@ -316,6 +316,16 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         if (window in 0 until it.mediaItemCount && window != it.currentMediaItemIndex) it.removeMediaItem(window)
     }
 
+    /** Drops every song except the playing one. */
+    fun clearQueue() = withController {
+        val current = it.currentMediaItemIndex
+        val n = it.mediaItemCount
+        if (current in 0 until n) {
+            if (current + 1 < n) it.removeMediaItems(current + 1, n)
+            if (current > 0) it.removeMediaItems(0, current)
+        }
+    }
+
     /** Moves an upcoming song to another upcoming position; both are timeline windows. */
     fun moveInQueue(from: Int, to: Int) = withController {
         val n = it.mediaItemCount

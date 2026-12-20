@@ -740,6 +740,7 @@ private fun MainContent() {
                 FullPlayer(
                     onCollapse = { setExpanded(false) },
                     queue = queue,
+                    onSongInfo = { infoTarget = InfoTarget(it, null) },
                     onLyricsOpenChange = { lyricsOpen = it },
                     onOpenArtist = { name ->
                         setExpanded(false)

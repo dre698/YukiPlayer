@@ -308,6 +308,7 @@ fun FullPlayer(
     onCollapse: () -> Unit,
     onOpenArtist: (String) -> Unit,
     queue: QueueSheetState,
+    onSongInfo: (Song) -> Unit = {},
     onLyricsOpenChange: (Boolean) -> Unit = {},
     /** How far the player is open, 0..1; drives the morph from the mini player. */
     expansion: () -> Float = { 1f },
@@ -740,7 +741,7 @@ fun FullPlayer(
     // Kept composed while the player is fully up so a pull from the bottom finds the sheet ready and can move it live.
     val queueComposed by remember { derivedStateOf { queue.open > 0f || queue.armed } }
     if (queueComposed) {
-        AlbumTheme(song, ColorSpec.SpecVersion.SPEC_2025) { QueueSheet(queue) }
+        AlbumTheme(song) { QueueSheet(queue, onSongInfo) }
     }
     if (showPlayback) PlaybackSheet(onDismiss = { showPlayback = false })
     if (showArtists) {

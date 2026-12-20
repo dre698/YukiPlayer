@@ -38,6 +38,9 @@ class PlayerController(private val context: Context, private val scope: Coroutin
     private val prefs = context.getSharedPreferences("yuki_playback", Context.MODE_PRIVATE)
     private var savedQueueKey = ""
     private var restored = false
+    /** A saved shuffle order being put back, with the queue it belongs to; persist must not overwrite it with a transient order meanwhile. */
+    private var pendingOrder: List<Int>? = null
+    private var pendingIds: String? = null
     private var libraryLoaded = false
 
     private val _currentSong = MutableStateFlow<Song?>(null)
@@ -193,12 +196,18 @@ class PlayerController(private val context: Context, private val scope: Coroutin
             }
             order.joinToString(",")
         } else ""
+        // While a saved order is being restored, the controller first reports a masked or random order; keep the saved one until the real one arrives.
+        val pending = pendingOrder
+        if (pending != null && (ids != pendingIds || !p.shuffleModeEnabled || shuffleOrder == pending.joinToString(","))) {
+            pendingOrder = null
+            pendingIds = null
+        }
         edit.putInt("index", p.currentMediaItemIndex)
             .putLong("position", p.currentPosition)
             .putBoolean("shuffle", p.shuffleModeEnabled)
             .putInt("repeat", p.repeatMode)
-            .putString("shuffle_order", shuffleOrder)
-            .apply()
+        if (pendingOrder == null) edit.putString("shuffle_order", shuffleOrder)
+        edit.apply()
     }
 
     /** Puts the last queue back, paused, when the player is empty. Needs both the controller and the full library. */
@@ -214,17 +223,25 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         if (songs.isEmpty()) return
         val currentId = ids.getOrNull(prefs.getInt("index", 0))
         val index = songs.indexOfFirst { it.id.toString() == currentId }.coerceAtLeast(0)
-        c.shuffleModeEnabled = prefs.getBoolean("shuffle", false)
+        val shuffleOn = prefs.getBoolean("shuffle", false) &&
+            (context.applicationContext as com.dre698.yuki.player.YukiApp).settings.rememberShuffle.flow.value
+        // Read before touching the player: setMediaItems makes the controller report a new timeline at once, and persist() would overwrite the saved order.
+        val order = if (shuffleOn && songs.size == ids.size) {
+            prefs.getString("shuffle_order", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+                ?.takeIf { it.size == songs.size && it.toSet().size == songs.size && it.all { w -> w in songs.indices } }
+        } else null
+        if (order != null) {
+            pendingOrder = order
+            pendingIds = songs.joinToString(",") { it.id.toString() }
+        }
+        c.shuffleModeEnabled = shuffleOn
         c.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         c.setMediaItems(songs.map { it.toMediaItem() }, index, prefs.getLong("position", 0L))
         c.prepare()
         // Reapplies the exact shuffle order from before, instead of letting ExoPlayer roll a new random one.
-        if (c.shuffleModeEnabled && songs.size == ids.size) {
-            val order = prefs.getString("shuffle_order", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
-            if (order != null && order.size == songs.size) {
-                val args = Bundle().apply { putIntArray(SHUFFLE_ORDER_KEY, order.toIntArray()) }
-                c.sendCustomCommand(SessionCommand(SHUFFLE_ORDER_ACTION, Bundle.EMPTY), args)
-            }
+        if (order != null) {
+            val args = Bundle().apply { putIntArray(SHUFFLE_ORDER_KEY, order.toIntArray()) }
+            c.sendCustomCommand(SessionCommand(SHUFFLE_ORDER_ACTION, Bundle.EMPTY), args)
         }
     }
 

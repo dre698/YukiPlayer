@@ -238,11 +238,26 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+        // A restored shuffle order is applied once the queue it belongs to is in the player, even if the command comes first.
+        var pendingShuffle: IntArray? = null
+        player.addListener(object : Player.Listener {
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                val pending = pendingShuffle ?: return
+                if (player.mediaItemCount == 0) return
+                pendingShuffle = null
+                if (pending.size == player.mediaItemCount) player.setShuffleOrder(DefaultShuffleOrder(pending, 0L))
+            }
+        })
         session = MediaLibrarySession.Builder(
             this,
             wrapped,
             LibraryCallback(app, BrowseTree(app), scope) { indices ->
-                if (indices.size == player.mediaItemCount) player.setShuffleOrder(DefaultShuffleOrder(indices, 0L))
+                if (indices.size == player.mediaItemCount) {
+                    pendingShuffle = null
+                    player.setShuffleOrder(DefaultShuffleOrder(indices, 0L))
+                } else {
+                    pendingShuffle = indices
+                }
             },
         ).build()
     }

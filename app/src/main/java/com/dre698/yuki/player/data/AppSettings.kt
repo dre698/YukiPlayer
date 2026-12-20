@@ -87,6 +87,9 @@ class AppSettings(context: Context) {
     /** Shows the songs that already played above the current one in the queue. */
     val showQueueHistory = BoolPref(prefs, "show_queue_history", true)
 
+    /** Keeps shuffle on (with the same order) after the app is closed; when off, the app always starts with shuffle off. */
+    val rememberShuffle = BoolPref(prefs, "remember_shuffle", true)
+
     /** Pause when headphones are unplugged or the Bluetooth device disconnects. */
     val pauseOnUnplug = BoolPref(prefs, "pause_on_unplug", true)
     /** Play again when headphones or Bluetooth reconnect after a pause caused by unplugging. */

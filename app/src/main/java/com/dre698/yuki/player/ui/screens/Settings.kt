@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
@@ -193,6 +194,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Subtitles, "Lyrics preview", "Show the current line above the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Visibility, "Keep screen on", "While lyrics are open"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Headphones, "Pause on unplug", "Pause when headphones are unplugged or Bluetooth disconnects"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Shuffle, "Remember shuffle", "Keep shuffle and its order after the app is closed"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.History, "Show queue history", "Show the songs already played above the current one in the queue"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.BatteryFull, "Battery optimization", "Stop Android from limiting playback in the background"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
@@ -507,6 +509,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
         }
     }
     Section(tr("Queue")) {
+        SwitchRow(tr("Remember shuffle"), tr("Keep shuffle and its order after the app is closed"), settings.rememberShuffle, Icons.Rounded.Shuffle)
         SwitchRow(tr("Show queue history"), tr("Show the songs already played above the current one in the queue"), settings.showQueueHistory, Icons.Rounded.History)
     }
     Section(tr("Volume")) {

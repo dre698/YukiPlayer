@@ -86,6 +86,8 @@ class AppSettings(context: Context) {
 
     /** Pause when headphones are unplugged or the Bluetooth device disconnects. */
     val pauseOnUnplug = BoolPref(prefs, "pause_on_unplug", true)
+    /** Play again when headphones or Bluetooth reconnect after a pause caused by unplugging. */
+    val resumeOnReconnect = BoolPref(prefs, "resume_on_reconnect", false)
     val skipSilence = BoolPref(prefs, "skip_silence", false)
 
     /** When off, closing the app from recents always stops playback instead of only when paused. */

@@ -190,6 +190,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Subtitles, "Lyrics preview", "Show the current line above the seek bar"),
     Hit(SettingsCategory.PLAYER, Icons.Rounded.Visibility, "Keep screen on", "While lyrics are open"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Headphones, "Pause on unplug", "Pause when headphones are unplugged or Bluetooth disconnects"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.SwapHoriz, "Fade between songs", "Fade out the end of a song and fade in the next"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "Equalizer", "Shape the sound with a seven-band equalizer"),
@@ -475,6 +476,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
     val settings = LocalContext.current.yuki.settings
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
+        SwitchRow(tr("Resume on reconnect"), tr("Play again when headphones or Bluetooth reconnect after pausing on unplug"), settings.resumeOnReconnect, Icons.Rounded.PlayCircle)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
         SwitchRow(tr("Keep playing after close"), tr("Keep music playing when the app is swiped away from recents"), settings.keepPlayingOnClose, Icons.Rounded.PlayCircle)
     }

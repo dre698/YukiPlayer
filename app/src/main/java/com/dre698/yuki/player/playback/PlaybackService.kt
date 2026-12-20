@@ -1,7 +1,14 @@
 package com.dre698.yuki.player.playback
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -57,6 +64,7 @@ class PlaybackService : MediaLibraryService() {
     private val equalizer = EqualizerProcessor()
     private val replayGain = ReplayGainProcessor()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var deviceCallback: AudioDeviceCallback? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -176,6 +184,36 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         scope.launch { settings.pauseOnUnplug.flow.collect { player.setHandleAudioBecomingNoisy(it) } }
+
+        // Resume on reconnect: remember a pause caused by unplugging and play again when an output device appears.
+        var pausedByUnplug = false
+        player.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                pausedByUnplug = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+            }
+        })
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                if (!pausedByUnplug || !settings.resumeOnReconnect.flow.value) return
+                val headset = addedDevices.any {
+                    when (it.type) {
+                        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                        AudioDeviceInfo.TYPE_USB_HEADSET,
+                        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                        -> true
+                        else -> Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    }
+                }
+                if (headset && player.mediaItemCount > 0) {
+                    pausedByUnplug = false
+                    player.play()
+                }
+            }
+        }
+        deviceCallback = callback
+        audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         scope.launch { settings.skipSilence.flow.collect { player.setSkipSilenceEnabled(it) } }
         scope.launch {
             combine(settings.replayGain.flow, settings.replayGainMode.flow) { on, mode -> on to mode }
@@ -220,6 +258,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        deviceCallback?.let { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) }
+        deviceCallback = null
         scope.cancel()
         session?.run {
             player.release()

@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Face
@@ -218,6 +219,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LYRICS, Icons.Rounded.Translate, "Online romanization", "Readings for Japanese kanji"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.BlurOn, "Blur inactive lines", "Android 12 and newer"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteSweep, "Clear lyrics cache", "Removes fetched lyrics. Files you chose are kept."),
+    Hit(SettingsCategory.LYRICS, Icons.Rounded.DeleteForever, "Reset imported lyrics", "Removes every lyric you imported, kept or auto-scanned"),
     Hit(SettingsCategory.AI, Icons.Rounded.AutoAwesome, "Translate with AI", "Off: lyrics are translated with Google Translate"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileUpload, "Create backup", "Choose what to save and where"),
     Hit(SettingsCategory.BACKUP, Icons.Rounded.FileDownload, "Restore backup", "Bring back data from a backup file"),
@@ -593,11 +595,32 @@ private fun LyricsPage(onOpenLyricsSourceOrder: () -> Unit) {
         SwitchRow(tr("Online romanization"), tr("Readings for Japanese kanji (uses Google Translate)"), settings.onlineRomanization, Icons.Rounded.Language)
         SwitchRow(tr("Blur inactive lines"), tr("Android 12 and newer"), settings.blurLyrics, Icons.Rounded.BlurOn)
     }
+    var confirmResetSaved by remember { mutableStateOf(false) }
+    if (confirmResetSaved) {
+        PredictiveAlertDialog(
+            onDismiss = { confirmResetSaved = false },
+            title = tr("Reset imported lyrics?"),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    confirmResetSaved = false
+                    app.lyrics.clearAllSaved { n ->
+                        Toast.makeText(context, tr("Imported lyrics removed") + ": $n", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(tr("Reset")) }
+            },
+            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmResetSaved = false }) { Text(tr("Cancel")) } },
+        ) {
+            Text(tr("Lyrics you imported, kept or auto-scanned are removed. Fetched lyrics and the files themselves stay."))
+        }
+    }
     Section(tr("Storage")) {
         ActionRow(tr("Clear lyrics cache"), tr("Removes fetched lyrics. Files you chose are kept."), icon = Icons.Rounded.DeleteSweep) {
             app.lyrics.clearAllCache {
                 Toast.makeText(context, tr("Lyrics cache cleared"), Toast.LENGTH_SHORT).show()
             }
+        }
+        ActionRow(tr("Reset imported lyrics"), tr("Removes every lyric you imported, kept or auto-scanned"), icon = Icons.Rounded.DeleteForever, destructive = true) {
+            confirmResetSaved = true
         }
     }
 }

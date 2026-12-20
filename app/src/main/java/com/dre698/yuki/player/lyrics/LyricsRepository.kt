@@ -133,6 +133,15 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         return false
     }
 
+    /** Deletes every saved lyric (imported, kept or auto-scanned); fetched ones are untouched. Returns how many songs lost theirs. */
+    suspend fun clearSaved(): Int = withContext(Dispatchers.IO) {
+        val ids = HashSet<String>()
+        manualDir.listFiles()?.forEach { f ->
+            if (f.isFile && f.delete()) ids.add(f.name.substringBefore('.'))
+        }
+        ids.size
+    }
+
     /** Deletes every cached (fetched) lyric; files the user chose or saved are kept. */
     suspend fun clearCache() = withContext(Dispatchers.IO) {
         cacheDir.listFiles()?.forEach { it.delete() }

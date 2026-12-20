@@ -55,6 +55,11 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
         scope.launch { onDone(repo.scanLocal(songs)) }
     }
 
+    /** Removes every saved lyric file; [onDone] gets the number of songs affected. */
+    fun clearAllSaved(onDone: (Int) -> Unit = {}) {
+        scope.launch { onDone(repo.clearSaved()) }
+    }
+
     fun clearAllCache(onDone: () -> Unit = {}) {
         scope.launch {
             repo.clearCache()

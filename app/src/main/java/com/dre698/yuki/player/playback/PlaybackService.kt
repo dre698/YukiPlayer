@@ -2,6 +2,9 @@ package com.dre698.yuki.player.playback
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.dre698.yuki.player.YukiApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -43,6 +46,10 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+
+/** Custom session command: a saved shuffle order is restored as an explicit [DefaultShuffleOrder] (see PlayerController's restore). */
+const val SHUFFLE_ORDER_ACTION = "com.dre698.yuki.player.SET_SHUFFLE_ORDER"
+const val SHUFFLE_ORDER_KEY = "order"
 
 class PlaybackService : MediaLibraryService() {
 
@@ -193,7 +200,13 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
-        session = MediaLibrarySession.Builder(this, wrapped, LibraryCallback(app, BrowseTree(app), scope)).build()
+        session = MediaLibrarySession.Builder(
+            this,
+            wrapped,
+            LibraryCallback(app, BrowseTree(app), scope) { indices ->
+                if (indices.size == player.mediaItemCount) player.setShuffleOrder(DefaultShuffleOrder(indices, 0L))
+            },
+        ).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -302,7 +315,33 @@ private class LibraryCallback(
     private val app: YukiApp,
     private val tree: BrowseTree,
     private val scope: CoroutineScope,
+    private val setShuffleOrder: (IntArray) -> Unit,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
+
+    override fun onConnect(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): MediaSession.ConnectionResult {
+        val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+            .add(SessionCommand(SHUFFLE_ORDER_ACTION, Bundle.EMPTY))
+            .build()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(commands)
+            .build()
+    }
+
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> {
+        if (customCommand.customAction == SHUFFLE_ORDER_ACTION) {
+            args.getIntArray(SHUFFLE_ORDER_KEY)?.let(setShuffleOrder)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+        return super.onCustomCommand(session, controller, customCommand, args)
+    }
 
     private fun <T> async(block: suspend () -> T): ListenableFuture<T> {
         val future = SettableFuture.create<T>()

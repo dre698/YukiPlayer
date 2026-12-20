@@ -3,6 +3,7 @@ package com.dre698.yuki.player.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -11,6 +12,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.dre698.yuki.player.data.Song
 import kotlinx.coroutines.CoroutineScope
@@ -180,10 +182,22 @@ class PlayerController(private val context: Context, private val scope: Coroutin
             edit.putString("queue", ids)
             savedQueueKey = ids
         }
+        // The exact shuffled play order (original-index sequence), so a restart doesn't re-shuffle to a new order.
+        val shuffleOrder = if (p.shuffleModeEnabled && p.mediaItemCount > 1) {
+            val t = p.currentTimeline
+            val order = ArrayList<Int>(p.mediaItemCount)
+            var w = t.getFirstWindowIndex(true)
+            while (w != C.INDEX_UNSET && order.size < p.mediaItemCount) {
+                order.add(w)
+                w = t.getNextWindowIndex(w, Player.REPEAT_MODE_OFF, true)
+            }
+            order.joinToString(",")
+        } else ""
         edit.putInt("index", p.currentMediaItemIndex)
             .putLong("position", p.currentPosition)
             .putBoolean("shuffle", p.shuffleModeEnabled)
             .putInt("repeat", p.repeatMode)
+            .putString("shuffle_order", shuffleOrder)
             .apply()
     }
 
@@ -204,6 +218,14 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         c.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         c.setMediaItems(songs.map { it.toMediaItem() }, index, prefs.getLong("position", 0L))
         c.prepare()
+        // Reapplies the exact shuffle order from before, instead of letting ExoPlayer roll a new random one.
+        if (c.shuffleModeEnabled && songs.size == ids.size) {
+            val order = prefs.getString("shuffle_order", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+            if (order != null && order.size == songs.size) {
+                val args = Bundle().apply { putIntArray(SHUFFLE_ORDER_KEY, order.toIntArray()) }
+                c.sendCustomCommand(SessionCommand(SHUFFLE_ORDER_ACTION, Bundle.EMPTY), args)
+            }
+        }
     }
 
     /** Smooth, locally-extrapolated position for per-frame consumers like lyrics. */

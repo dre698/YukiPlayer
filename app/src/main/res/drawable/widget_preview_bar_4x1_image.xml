@@ -1,0 +1,77 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="45dp"
+    android:viewportWidth="200"
+    android:viewportHeight="45">
+
+  <!-- Base background -->
+  <path
+      android:pathData="M13.42,0L186.58,0A13.42,13.42 0,0 1,200 13.42L200,31.45A13.42,13.42 0,0 1,186.58 44.86L13.42,44.86A13.42,13.42 0,0 1,0 31.45L0,13.42A13.42,13.42 0,0 1,13.42 0z"
+      android:fillColor="#181C1F"/>
+
+  <!-- Image icon -->
+  <group>
+    <!-- Background -->
+    <path
+        android:pathData="M18.45,8.39L26.42,8.39A10.06,10.06 0,0 1,36.48 18.45L36.48,26.42A10.06,10.06 0,0 1,26.42 36.48L18.45,36.48A10.06,10.06 0,0 1,8.39 26.42L8.39,18.45A10.06,10.06 0,0 1,18.45 8.39z"
+        android:fillColor="#40474D"/>
+    <!-- Image icon -->
+    <path
+        android:pathData="M22.36,18.45V23.12C22.1,22.97 21.8,22.87 21.48,22.87C20.5,22.87 19.71,23.67 19.71,24.64C19.71,25.62 20.5,26.41 21.48,26.41C22.45,26.41 23.25,25.62 23.25,24.64V20.22H25.02V18.45H22.36Z"
+        android:fillColor="#C0C8CD"/>
+  </group>
+
+  <!-- Title and artist placeholders -->
+  <group>
+    <path
+        android:pathData="M47.6,15.3L83.6,15.3A3,3 0,0 1,86.6,18.3L86.6,18.3A3,3 0,0 1,83.6,21.3L47.6,21.3A3,3 0,0 1,44.6,18.3L44.6,18.3A3,3 0,0 1,47.6,15.3z"
+        android:fillColor="#FFFFFF"/>
+    <path
+        android:pathData="M46.800000000000004,26.2L72.39999999999999,26.2A2.2,2.2 0,0 1,74.6,28.4L74.6,28.400000000000002A2.2,2.2 0,0 1,72.39999999999999,30.6L46.800000000000004,30.6A2.2,2.2 0,0 1,44.6,28.400000000000002L44.6,28.4A2.2,2.2 0,0 1,46.800000000000004,26.2z"
+        android:fillColor="#C0C8CD"/>
+  </group>
+
+  <!-- Previous button -->
+  <group>
+    <!-- Previous button background -->
+    <path
+        android:pathData="M110.69,8.39L118.66,8.39A10.06,10.06 0,0 1,128.72 18.45L128.72,26.42A10.06,10.06 0,0 1,118.66 36.48L110.69,36.48A10.06,10.06 0,0 1,100.63 26.42L100.63,18.45A10.06,10.06 0,0 1,110.69 8.39z"
+        android:fillColor="#354A56"/>
+    <!-- Previous button icon -->
+    <path
+        android:pathData="M110.69,25.58V18.87M118.66,24.51V19.93C118.66,19.19 117.88,18.73 117.26,19.1L113.38,21.39C112.76,21.76 112.76,22.68 113.38,23.05L117.26,25.34C117.88,25.71 118.66,25.25 118.66,24.51Z"
+        android:strokeWidth="0.838574"
+        android:fillColor="#00000000"
+        android:strokeColor="#A6D4EB"
+        android:strokeLineCap="round"/>
+  </group>
+
+  <!-- Play/pause button -->
+  <group>
+    <!-- Play/pause button background-->
+    <path
+        android:pathData="M142.14,8.39L150.1,8.39A10.06,10.06 0,0 1,160.17 18.45L160.17,26.42A10.06,10.06 0,0 1,150.1 36.48L142.14,36.48A10.06,10.06 0,0 1,132.07 26.42L132.07,18.45A10.06,10.06 0,0 1,142.14 8.39z"
+        android:fillColor="#014C69"/>
+    <!-- Play/pause button icon -->
+    <path
+        android:pathData="M143.4,18.87H144.51C144.74,18.87 144.93,19.06 144.93,19.3V25.56C144.93,25.81 144.74,25.99 144.51,26H143.4C143.17,26 142.98,25.81 142.98,25.56V19.3C142.98,19.06 143.17,18.87 143.4,18.87ZM147.31,18.87H148.43C148.65,18.87 148.85,19.06 148.85,19.3V25.56C148.85,25.81 148.65,26 148.43,26H147.31C147.09,26 146.89,25.81 146.89,25.56V19.3C146.89,19.06 147.09,18.87 147.31,18.87Z"
+        android:strokeWidth="0.838574"
+        android:fillColor="#00000000"
+        android:strokeColor="#A6D4EB"/>
+  </group>
+
+  <!-- Next button -->
+  <group>
+    <!-- Next button background -->
+    <path
+        android:pathData="M173.58,8.39L181.55,8.39A10.06,10.06 0,0 1,191.61 18.45L191.61,26.42A10.06,10.06 0,0 1,181.55 36.48L173.58,36.48A10.06,10.06 0,0 1,163.52 26.42L163.52,18.45A10.06,10.06 0,0 1,173.58 8.39z"
+        android:fillColor="#354A56"/>
+    <!-- Next button icon -->
+    <path
+        android:pathData="M181.55,18.87V25.58M173.59,19.93V24.51C173.59,25.25 174.36,25.71 174.99,25.34L178.86,23.05C179.48,22.68 179.48,21.76 178.86,21.39L174.99,19.1C174.36,18.73 173.59,19.19 173.59,19.93Z"
+        android:strokeWidth="0.838574"
+        android:fillColor="#00000000"
+        android:strokeColor="#A6D4EB"
+        android:strokeLineCap="round"/>
+  </group>
+</vector>

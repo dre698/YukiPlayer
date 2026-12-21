@@ -179,7 +179,7 @@ fun HomeTab(
                     Column {
                         Row(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle(tr("Daily mix"), Modifier.weight(1f), bottom = 0.dp)
-                            TextButton(onClick = onOpenDailyMix) { Text(tr("See all")) }
+                            TextButton(shapes = ButtonDefaults.shapes(), onClick = onOpenDailyMix) { Text(tr("See all")) }
                             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { actions.onPlay(dailyMix, 0) }, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null)
                                 Spacer(Modifier.width(8.dp))
@@ -207,7 +207,7 @@ fun HomeTab(
 private fun SectionHeader(text: String, onMore: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(text, Modifier.weight(1f))
-        TextButton(onClick = onMore) { Text(tr("See all")) }
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = onMore) { Text(tr("See all")) }
     }
 }
 

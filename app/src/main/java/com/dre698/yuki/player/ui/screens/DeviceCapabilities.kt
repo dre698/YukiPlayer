@@ -1,5 +1,11 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package com.dre698.yuki.player.ui.screens
 
+import androidx.compose.material3.LoadingIndicator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -35,7 +41,6 @@ import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -75,7 +80,7 @@ fun DeviceCapabilitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     CollapsingPage(tr("Device capabilities"), onBack) {
         val data = info
         if (data == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Content(data)

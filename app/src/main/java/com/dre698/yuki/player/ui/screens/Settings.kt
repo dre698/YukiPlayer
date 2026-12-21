@@ -844,7 +844,7 @@ private fun AiStyleSection() {
         ) {
             Column {
                 Text(tr("Keep {target}, {style}, {lines} and the JSON array rule."), style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { draft = it }, minLines = 6, maxLines = 12)
+                ExpressiveTextField(value = text, onValueChange = { draft = it }, singleLine = false, minLines = 6, maxLines = 12)
             }
         }
     }
@@ -1732,7 +1732,7 @@ private fun NavBarCornerPicker(pref: IntPref, compactPref: BoolPref) {
             valueRange = 0f..MaxNavBarCorner.toFloat(),
         )
         if (stored >= 0) {
-            TextButton(onClick = { pref.set(-1) }) { Text(tr("Reset")) }
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = { pref.set(-1) }) { Text(tr("Reset")) }
         }
     }
 }

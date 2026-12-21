@@ -60,7 +60,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -200,7 +199,7 @@ fun LyricsOptionsSheet(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Switch(checked = !immersiveTempDisabled, onCheckedChange = { onImmersiveTempDisabled(!it) })
+                            ExpressiveSwitch(!immersiveTempDisabled) { onImmersiveTempDisabled(!it) }
                         }
                     })
                 },
@@ -447,7 +446,7 @@ private fun ToggleRow(shape: Shape, icon: ImageVector, title: String, subtitle: 
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = { pref.set(it) })
+        ExpressiveSwitch(checked) { pref.set(it) }
     }
 }
 

@@ -1,28 +1,59 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package com.dre698.yuki.player.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.dre698.yuki.player.data.AiPlaylist
 import com.dre698.yuki.player.data.PlaylistStore
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.lyrics.AiConfig
+import com.dre698.yuki.player.ui.components.ChoiceGroup
+import com.dre698.yuki.player.ui.components.CollapsingPage
+import com.dre698.yuki.player.ui.components.ExpressiveSwitch
+import com.dre698.yuki.player.ui.components.ExpressiveTextField
+import com.dre698.yuki.player.ui.components.MoodChip
+import com.dre698.yuki.player.ui.components.segment
 import com.dre698.yuki.player.yt.YtFilter
 import com.dre698.yuki.player.yt.YtResult
 import com.dre698.yuki.player.yuki
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -43,6 +74,9 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
     val scope = rememberCoroutineScope()
     val plays by app.history.plays.collectAsState()
     var busy by remember { mutableStateOf(false) }
+    val hidden = remember { Animatable(1f) }
+    val back = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
     var stream by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var feel by remember { mutableStateOf("") }
@@ -51,13 +85,14 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
     var era by remember { mutableStateOf("Any era") }
     var energy by remember { mutableStateOf(3) }
     var discovery by remember { mutableStateOf(3) }
-    var min by remember { mutableStateOf("12") }
-    var max by remember { mutableStateOf("24") }
+    var min by remember { mutableStateOf(12) }
+    var max by remember { mutableStateOf(24) }
     var genres by remember { mutableStateOf("") }
     var avoid by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(true) }
     var clean by remember { mutableStateOf(false) }
+    var showPrompt by remember { mutableStateOf(false) }
 
     val request = buildString {
         if (feel.isNotBlank()) append(feel.trim().trimEnd('.')).append(". ")
@@ -73,14 +108,23 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
         append("Keep transitions smooth and avoid repeating one artist.")
     }
 
+    fun close(then: () -> Unit = onDismiss) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            hidden.animateTo(1f, tween(250, easing = FastOutLinearInEasing))
+            then()
+        }
+    }
+
     fun generate() {
         val cfg = AiConfig.forFeatures(app.settings)
         if (cfg == null) {
             Toast.makeText(context, tr("Add an AI API key under AI translation in settings first"), Toast.LENGTH_LONG).show()
             return
         }
-        val high = (max.toIntOrNull() ?: 24).coerceIn(1, 50)
-        val low = (min.toIntOrNull() ?: 12).coerceIn(1, high)
+        val low = min
+        val high = max
         val liked = if (!favorites) emptySet() else
             app.playlists.playlists.value.firstOrNull { it.id == PlaylistStore.FAVORITES_ID }?.songIds.orEmpty().toSet()
         busy = true
@@ -112,95 +156,229 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
             busy = false
             result.onSuccess { songs ->
                 val title = name.trim().ifEmpty { "AI: " + (feel.ifBlank { (moods + activities).joinToString() }).take(40) }
-                onResult(title, songs)
+                close { onResult(title, songs) }
             }.onFailure {
                 if (it !is CancellationException) Toast.makeText(context, tr("Couldn't get songs from the AI") + ": " + it.message.orEmpty().take(100), Toast.LENGTH_LONG).show()
             }
         }
     }
 
+    val canGenerate = !busy && (feel.isNotBlank() || moods.isNotEmpty() || activities.isNotEmpty())
+
     Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(Modifier.fillMaxSize()) {
+        // The window's own fade and dim would fight the slide, and its bar icons need to match the page.
+        val view = LocalView.current
+        val lightPage = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            window.setWindowAnimations(0)
+            window.setDimAmount(0f)
+            WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = lightPage
+                isAppearanceLightNavigationBars = lightPage
+            }
+        }
+        LaunchedEffect(Unit) {
+            // Let the page lay out first, or the start of the slide stutters.
+            withFrameNanos { }
+            withFrameNanos { }
+            hidden.animateTo(0f, tween(350, easing = FastOutSlowInEasing))
+        }
+        // Inside the dialog, so it listens to the dialog window's back gesture.
+        PredictiveBackHandler { events ->
+            try {
+                events.collect { if (!busy) back.snapTo(it.progress) }
+                if (!busy) close()
+            } catch (e: CancellationException) {
+                scope.launch { back.animateTo(0f, tween(200)) }
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(Color.Black, alpha = 0.4f * (1f - hidden.value) * (1f - back.value)) },
+        )
+        Surface(
+            Modifier.fillMaxSize().graphicsLayer {
+                val b = back.value
+                val h = hidden.value
+                scaleX = 1f - 0.1f * b
+                scaleY = 1f - 0.1f * b
+                translationY = h * size.height + b * 80.dp.toPx()
+                val corner = 32.dp.toPx() * maxOf(b, h)
+                shape = RoundedCornerShape(corner)
+                clip = corner > 0f
+            },
+        ) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(enabled = !busy, onClick = onDismiss) { Icon(Icons.Rounded.Close, tr("Cancel")) }
-                    Text("AI Playlist Lab", style = MaterialTheme.typography.headlineSmall)
+                Box(Modifier.weight(1f)) {
+                    CollapsingPage("AI Playlist Lab", onBack = { if (!busy) close() }) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            ChoiceGroup(listOf(false to tr("Local"), true to tr("Streaming")), stream) { stream = it }
+                            Part("Intent") {
+                                Tile {
+                                    Field(feel, "What should this playlist feel like?", lines = 3) { feel = it.take(200) }
+                                    Field(name, "Playlist name (optional)") { name = it.take(60) }
+                                }
+                            }
+                            Part("Mood") {
+                                Tile { Chips(MOODS, { it in moods }) { moods = if (it in moods) moods - it else moods + it } }
+                            }
+                            Part("Activity") {
+                                Tile { Chips(ACTIVITIES, { it in activities }) { activities = if (it in activities) activities - it else activities + it } }
+                            }
+                            Part("Era") { Tile { Chips(ERAS, { it == era }) { era = it } } }
+                            Part("Fine-tune") {
+                                Level("Energy", energy, "Calm", "Intense") { energy = it }
+                                Level("Discovery", discovery, "Familiar", "Deep cuts") { discovery = it }
+                                Tile {
+                                    Heading(tr("Length"), "$min–$max " + tr("songs"))
+                                    RangeSlider(
+                                        value = min.toFloat()..max.toFloat(),
+                                        onValueChange = { min = it.start.roundToInt(); max = it.endInclusive.roundToInt() },
+                                        valueRange = 1f..50f,
+                                    )
+                                }
+                            }
+                            Part("Filters") {
+                                Tile {
+                                    Field(genres, "Prioritize genres (optional)") { genres = it.take(80) }
+                                    Field(avoid, "Avoid genres (optional)") { avoid = it.take(80) }
+                                    Field(language, "Preferred language (optional)") { language = it.take(40) }
+                                }
+                                Toggle("Prioritize favorites", favorites) { favorites = it }
+                                Toggle("Avoid explicit lyrics", clean) { clean = it }
+                            }
+                            Column(
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .segment()
+                                    .clickable { showPrompt = !showPrompt }
+                                    .animateContentSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tr("Prompt preview"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    Icon(if (showPrompt) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                                }
+                                if (showPrompt) {
+                                    Text(request, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                 }
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Part("Source") {
-                        Chips(listOf("Local", "Streaming"), { (it == "Streaming") == stream }) { stream = it == "Streaming" }
-                    }
-                    Part("Intent") {
-                        Field(name, "Playlist name (optional)") { name = it.take(60) }
-                        Field(feel, "What should this playlist feel like?", lines = 3) { feel = it.take(200) }
-                    }
-                    Part("Mood") { Chips(MOODS, { it in moods }) { moods = if (it in moods) moods - it else moods + it } }
-                    Part("Activity") { Chips(ACTIVITIES, { it in activities }) { activities = if (it in activities) activities - it else activities + it } }
-                    Part("Era") { Chips(ERAS, { it == era }) { era = it } }
-                    val levels = listOf("1", "2", "3", "4", "5")
-                    Part("Energy") { Chips(levels, { it == "$energy" }) { energy = it.toInt() } }
-                    Part("Discovery") { Chips(levels, { it == "$discovery" }) { discovery = it.toInt() } }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Field(min, "Min songs", Modifier.weight(1f)) { min = it.filter(Char::isDigit).take(2) }
-                        Field(max, "Max songs", Modifier.weight(1f)) { max = it.filter(Char::isDigit).take(2) }
-                    }
-                    Part("Filters") {
-                        Field(genres, "Prioritize genres (optional)") { genres = it.take(80) }
-                        Field(avoid, "Avoid genres (optional)") { avoid = it.take(80) }
-                        Field(language, "Preferred language (optional)") { language = it.take(40) }
-                        Toggle("Prioritize favorites", favorites) { favorites = it }
-                        Toggle("Avoid explicit lyrics", clean) { clean = it }
-                    }
-                    Part("Prompt preview") { Text(request, style = MaterialTheme.typography.bodySmall) }
-                }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    FilledTonalButton(enabled = !busy, onClick = {
-                        name = ""; feel = ""; moods = emptySet(); activities = emptySet(); era = "Any era"
-                        energy = 3; discovery = 3; min = "12"; max = "24"
-                        genres = ""; avoid = ""; language = ""; favorites = true; clean = false
-                    }) { Text(tr("Reset")) }
+                    FilledTonalIconButton(
+                        shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier.size(56.dp),
+                        enabled = !busy,
+                        onClick = {
+                            name = ""; feel = ""; moods = emptySet(); activities = emptySet(); era = "Any era"
+                            energy = 3; discovery = 3; min = 12; max = 24
+                            genres = ""; avoid = ""; language = ""; favorites = true; clean = false
+                        },
+                    ) { Icon(Icons.Rounded.RestartAlt, tr("Reset")) }
                     Button(
-                        enabled = !busy && (feel.isNotBlank() || moods.isNotEmpty() || activities.isNotEmpty()),
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        enabled = canGenerate,
                         onClick = { generate() },
-                    ) { Text(tr("Generate")) }
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Generate"), style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }
     }
 }
 
+/** A titled group of connected tiles; the group's clip rounds the outer corners. */
 @Composable
 private fun Part(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr(title), style = MaterialTheme.typography.titleMedium)
-        content()
+        Text(
+            tr(title),
+            Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Column(Modifier.clip(RoundedCornerShape(24.dp)), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+    }
+}
+
+@Composable
+private fun Tile(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.segment().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+@Composable
+private fun Heading(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** A 1 to 5 slider with a word for each end. */
+@Composable
+private fun Level(label: String, value: Int, low: String, high: String, onChange: (Int) -> Unit) {
+    Tile {
+        Heading(tr(label), "$value/5")
+        Slider(value = value.toFloat(), onValueChange = { onChange(it.roundToInt()) }, valueRange = 1f..5f, steps = 3)
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(tr(low), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(high), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(options: List<String>, selected: (String) -> Boolean, onClick: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { FilterChip(selected = selected(it), onClick = { onClick(it) }, label = { Text(tr(it)) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { MoodChip(tr(it), selected(it)) { onClick(it) } }
     }
 }
 
 @Composable
-private fun Field(value: String, label: String, modifier: Modifier = Modifier.fillMaxWidth(), lines: Int = 1, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, modifier, label = { Text(tr(label)) }, singleLine = lines == 1, minLines = lines)
+private fun Field(value: String, label: String, lines: Int = 1, onChange: (String) -> Unit) {
+    ExpressiveTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(tr(label)) },
+        singleLine = lines == 1,
+        minLines = lines,
+    )
 }
 
 @Composable
 private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(label), Modifier.weight(1f))
-        Switch(on, onChange)
+    Row(
+        Modifier.segment().clickable { onChange(!on) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr(label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        ExpressiveSwitch(on, onChange)
     }
 }

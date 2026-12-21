@@ -5,6 +5,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -534,8 +535,8 @@ internal fun QueueSheet(state: QueueSheetState, onSongInfo: (Song) -> Unit) {
             PredictiveAlertDialog(
                 onDismiss = { confirmClear = false },
                 title = tr("Clear queue"),
-                confirmButton = { TextButton(onClick = { controller.clearQueue(); confirmClear = false }) { Text(tr("Clear"), maxLines = 1) } },
-                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(tr("Cancel"), maxLines = 1) } },
+                confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { controller.clearQueue(); confirmClear = false }) { Text(tr("Clear"), maxLines = 1) } },
+                dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = false }) { Text(tr("Cancel"), maxLines = 1) } },
             ) { Text(tr("Remove every song except the one playing?")) }
         }
     }
@@ -567,6 +568,7 @@ private fun QueueBadge(text: String, modifier: Modifier = Modifier) {
 private fun ToolbarToggle(icon: ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     FilledTonalIconButton(
+        shapes = IconButtonDefaults.shapes(),
         onClick = onClick,
         modifier = Modifier.size(48.dp),
         colors = if (active) {
@@ -646,7 +648,7 @@ private fun QueueRow(
     ) {
         if (dragHandle != null) {
             // The handle drags right away on touch, no long press.
-            IconButton(onClick = {}, modifier = dragHandle.size(40.dp)) {
+            IconButton(shapes = IconButtonDefaults.shapes(), onClick = {}, modifier = dragHandle.size(40.dp)) {
                 Icon(Icons.Rounded.DragIndicator, tr("Reorder"), tint = scheme.onSurfaceVariant.copy(alpha = if (handleDim) 0.38f else 1f))
             }
             Spacer(Modifier.width(6.dp))
@@ -677,6 +679,7 @@ private fun QueueRow(
         }
         // The 3-dot button opens the song sheet; removing is a swipe, same as PixelPlayer.
         FilledIconButton(
+            shapes = IconButtonDefaults.shapes(),
             onClick = onMore,
             modifier = Modifier.size(36.dp),
             colors = IconButtonDefaults.filledIconButtonColors(

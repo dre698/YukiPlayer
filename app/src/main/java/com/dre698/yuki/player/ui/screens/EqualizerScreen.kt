@@ -2,6 +2,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.ui.components.MoodChip
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -153,13 +153,13 @@ fun EqualizerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (unsaved) {
-                    item(key = "custom_now") { FilterChip(selected = true, onClick = {}, label = { Text(tr("Custom")) }) }
+                    item(key = "custom_now") { MoodChip(tr("Custom"), selected = true, onClick = {}) }
                 }
                 items(custom.keys.toList(), key = { "c_$it" }) { name ->
-                    FilterChip(selected = name == customName, onClick = { applyBands(custom.getValue(name)) }, label = { Text(name) })
+                    MoodChip(name, selected = name == customName) { applyBands(custom.getValue(name)) }
                 }
                 items(EqPreset.entries, key = { it.name }) { preset ->
-                    FilterChip(selected = preset == builtin, onClick = { applyBands(preset.bands) }, label = { Text(tr(preset.title)) })
+                    MoodChip(tr(preset.title), selected = preset == builtin) { applyBands(preset.bands) }
                 }
             }
 

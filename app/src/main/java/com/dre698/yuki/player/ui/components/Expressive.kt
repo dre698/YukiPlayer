@@ -214,6 +214,8 @@ fun ExpressiveTextField(
     label: (@Composable () -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
     singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     TextField(
@@ -223,6 +225,8 @@ fun ExpressiveTextField(
         label = label,
         placeholder = placeholder,
         singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
         visualTransformation = visualTransformation,
         shape = RoundedCornerShape(20.dp),
         colors = TextFieldDefaults.colors(

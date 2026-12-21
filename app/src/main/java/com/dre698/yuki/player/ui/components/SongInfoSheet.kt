@@ -409,6 +409,7 @@ fun SongInfoSheet(
                         }
                         if (onEditTags != null && local && song.path != null) {
                             FilledTonalIconButton(
+                                shapes = IconButtonDefaults.shapes(),
                                 onClick = { onEditTags(song) },
                                 modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -491,7 +492,7 @@ fun SongInfoSheet(
                                         FilledTonalButton(
                                             onClick = { showTonePicker = true },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
-                                            shape = CircleShape,
+                                            shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(18.dp)),
                                             colors = ButtonDefaults.filledTonalButtonColors(
                                                 containerColor = scheme.secondaryContainer,
                                                 contentColor = scheme.onSecondaryContainer,
@@ -659,7 +660,7 @@ internal fun TopActions(
             modifier = Modifier.weight(playWeight).heightIn(min = 80.dp),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
             contentPadding = PaddingValues(horizontal = 10.dp),
-            shape = RoundedCornerShape(26.dp),
+            shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(26.dp), pressedShape = RoundedCornerShape(14.dp)),
             interactionSource = playSource,
         ) {
             Icon(Icons.Rounded.PlayArrow, playLabel)
@@ -674,7 +675,7 @@ internal fun TopActions(
         FilledIconButton(
             onClick = onFavorite,
             modifier = Modifier.weight(favWeight).fillMaxHeight(),
-            shape = RoundedCornerShape(favRadius),
+            shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(favRadius), pressedShape = RoundedCornerShape(16.dp)),
             interactionSource = favSource,
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = favContainer, contentColor = favContent),
         ) {
@@ -687,7 +688,7 @@ internal fun TopActions(
         FilledTonalIconButton(
             onClick = onShare,
             modifier = Modifier.weight(shareWeight).fillMaxHeight(),
-            shape = CircleShape,
+            shapes = IconButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(18.dp)),
             interactionSource = shareSource,
         ) {
             Icon(Icons.Rounded.Share, tr("Share"), Modifier.size(32.dp))
@@ -711,7 +712,7 @@ internal fun PillButton(
         modifier = modifier.heightIn(min = 66.dp),
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = container, contentColor = content),
         contentPadding = PaddingValues(horizontal = 10.dp),
-        shape = CircleShape,
+        shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(18.dp)),
         interactionSource = source,
     ) {
         Icon(icon, label)

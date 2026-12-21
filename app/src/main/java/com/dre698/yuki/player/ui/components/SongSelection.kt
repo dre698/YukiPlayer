@@ -139,7 +139,7 @@ fun SelectionActionRow(
             FilledTonalButton(
                 onClick = onSelectAll,
                 modifier = Modifier.height(ButtonHeight),
-                shape = RoundedCornerShape(topStart = OuterCorner, bottomStart = OuterCorner, topEnd = InnerCorner, bottomEnd = InnerCorner),
+                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(topStart = OuterCorner, bottomStart = OuterCorner, topEnd = InnerCorner, bottomEnd = InnerCorner), pressedShape = RoundedCornerShape(InnerCorner)),
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer),
                 contentPadding = PaddingValues(horizontal = 14.dp),
             ) {
@@ -150,7 +150,7 @@ fun SelectionActionRow(
             FilledTonalButton(
                 onClick = onDeselect,
                 modifier = Modifier.height(ButtonHeight),
-                shape = RoundedCornerShape(topStart = InnerCorner, bottomStart = InnerCorner, topEnd = OuterCorner, bottomEnd = OuterCorner),
+                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(topStart = InnerCorner, bottomStart = InnerCorner, topEnd = OuterCorner, bottomEnd = OuterCorner), pressedShape = RoundedCornerShape(InnerCorner)),
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondary, contentColor = scheme.onSecondary),
                 contentPadding = PaddingValues(horizontal = 14.dp),
             ) {
@@ -162,7 +162,7 @@ fun SelectionActionRow(
         FilledTonalButton(
             onClick = onOptions,
             modifier = Modifier.height(ButtonHeight).width(36.dp),
-            shape = RoundedCornerShape(OuterCorner),
+            shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(OuterCorner), pressedShape = RoundedCornerShape(InnerCorner)),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
             contentPadding = PaddingValues(horizontal = 2.dp),
         ) {

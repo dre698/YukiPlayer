@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import androidx.compose.material3.ButtonDefaults
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -118,7 +119,7 @@ fun PlaybackSheet(onDismiss: () -> Unit) {
                         },
                     )
                     if (endsAt != null || afterSong) {
-                        FilledTonalButton(onClick = { controller.cancelSleep(); picked = OFF }, modifier = Modifier.fillMaxWidth()) {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { controller.cancelSleep(); picked = OFF }, modifier = Modifier.fillMaxWidth()) {
                             Text(tr("Cancel timer"))
                         }
                     }

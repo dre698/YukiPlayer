@@ -50,6 +50,26 @@ object AiPlaylist {
         picked.take(max).map { sample[it] }
     }
 
+    /** "Title - Artist" queries for songs the AI knows that fit [prompt], to be looked up on a streaming service. */
+    internal suspend fun suggest(cfg: AiConfig, kind: String, prompt: String, count: Int): List<String> = withContext(Dispatchers.IO) {
+        val text = """
+<task>Suggest $count real, released songs that fit the request, to make a playlist.</task>
+
+<request>$prompt</request>
+
+<rules>
+- Output ONLY a JSON array of strings, each "Title - Artist", with no text or markdown.
+- Only songs you are sure exist. Every song at most once, at most 3 by one artist unless the request is about an artist.
+</rules>
+""".trimIndent()
+        val answer = AiClient.ask(cfg, text, kind, temperature = 0.7)
+        val a = answer.indexOf('[')
+        val b = answer.lastIndexOf(']')
+        if (a < 0 || b < a) throw IOException("Unexpected AI response")
+        val arr = JSONArray(answer.substring(a, b + 1))
+        List(arr.length()) { arr.optString(it).trim() }.filter { it.isNotEmpty() }.distinct().take(count)
+    }
+
     private fun sample(pool: List<Song>, keepFirst: Int, counts: Map<Long, Int>, cap: Int): List<Song> {
         if (pool.size <= cap) return pool
         val kept = pool.take(keepFirst.coerceAtMost(cap / 2))

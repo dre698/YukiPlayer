@@ -736,6 +736,8 @@ object I18n {
         "Keep {target}, {style}, {lines} and the JSON array rule." to "Jangan hapus {target}, {style}, {lines}, dan aturan array JSON.",
         "View or edit AI prompt" to "Lihat atau ubah prompt AI",
         "Lyrics are already in the target language" to "Lirik sudah dalam bahasa tujuan",
+        "Describe the playlist, for example: calm songs for a rainy evening. Local picks from your library, Streaming searches YouTube Music." to "Jelaskan playlist-nya, contoh: lagu santai buat sore hujan. Lokal memilih dari library, Streaming mencari di YouTube Music.",
+        "Local" to "Lokal",
         "Safe token mode" to "Mode hemat token",
         "Shorter instructions and at most 200 lines per song" to "Instruksi lebih singkat dan maksimal 200 baris per lagu",
         "Only the wording changes. The rules that keep every translation matched to its line always stay." to "Hanya pilihan kata yang berubah. Aturan yang menjaga terjemahan tetap cocok dengan barisnya selalu ada.",

@@ -760,10 +760,11 @@ fun PlaylistsTab(
         val app = LocalContext.current.yuki
         AiPickDialog(
             title = tr("Create with AI"),
-            hint = tr("Describe the playlist and the AI picks songs from your library, for example: calm songs for a rainy evening."),
+            hint = tr("Describe the playlist, for example: calm songs for a rainy evening. Local picks from your library, Streaming searches YouTube Music."),
             confirmLabel = tr("Create"),
             kind = "playlist",
-            pool = remember(songsById) { songsById.values.toList() },
+            pool = remember(songsById) { songsById.values.filter { it.videoId == null } },
+            allowStream = true,
             keepFirst = 0,
             min = 10,
             max = 40,

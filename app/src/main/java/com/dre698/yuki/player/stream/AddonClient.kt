@@ -146,12 +146,13 @@ class AddonClient(private val config: AddonConfig) {
             ?: BITS.find(text)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 8..32 }
         val kbps = o.optDouble("bitrate", 0.0).takeIf { it > 0 }?.let { if (it > 3000) (it / 1000).toInt() else it.toInt() }
             ?: KBPS.find(text)?.groupValues?.get(1)?.toIntOrNull()
-        val encrypted = o.opt("encrypted").let { e ->
-            when (e) {
-                null, JSONObject.NULL -> false
-                is Boolean -> e
-                else -> e.toString().isNotBlank() && !e.toString().equals("false", true) && !e.toString().equals("none", true)
-            }
+        val flag: Any? = o.opt("encrypted")
+        val encrypted = if (flag == null || flag == JSONObject.NULL) {
+            false
+        } else if (flag is Boolean) {
+            flag
+        } else {
+            flag.toString().let { it.isNotBlank() && !it.equals("false", true) && !it.equals("none", true) }
         }
         return AddonStreamAnswer(
             url = url,
@@ -275,11 +276,9 @@ private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optSt
 /** A scalar as the text that would go in a query parameter: `320` stays `320`. Null for null, arrays and objects. */
 private fun JSONObject.scalar(key: String): String? {
     if (isNull(key)) return null
-    return when (val v = opt(key)) {
-        is String -> v.ifBlank { null }
-        is Number, is Boolean -> v.toString().removeSuffix(".0")
-        else -> null
-    }
+    val v: Any? = opt(key)
+    if (v is String) return v.ifBlank { null }
+    return if (v is Number || v is Boolean) v.toString().removeSuffix(".0") else null
 }
 
 private fun JSONArray?.objects(): List<JSONObject> =

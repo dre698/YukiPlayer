@@ -403,7 +403,7 @@ private fun LyricLineItem(
             // ad-lib part under the ad-lib, and shows up with it.
             val romanSplit = if (bg != null && !line.romanization.isNullOrBlank()) AD_LIB_ROMAN.find(line.romanization) else null
             val mainRoman = romanSplit?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
-            val bgRoman = if (mainRoman != null) romanSplit?.groupValues?.get(2)?.trim()?.takeIf { it.isNotEmpty() } else null
+            val bgRoman = if (mainRoman != null) romanSplit.groupValues[2].trim().takeIf { it.isNotEmpty() } else null
             val lineRoman = if (bgRoman != null) mainRoman else line.romanization
             if (showRomanization && !lineRoman.isNullOrBlank()) {
                 Text(
@@ -419,7 +419,7 @@ private fun LyricLineItem(
             // Same split for a translation written as "main (ad-lib)".
             val trSplit = if (bg != null && !line.translation.isNullOrBlank()) AD_LIB_ROMAN.find(line.translation) else null
             val mainTr = trSplit?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
-            val bgTr = if (mainTr != null) trSplit?.groupValues?.get(2)?.trim()?.takeIf { it.isNotEmpty() } else null
+            val bgTr = if (mainTr != null) trSplit.groupValues[2].trim().takeIf { it.isNotEmpty() } else null
             val lineTr = if (bgTr != null) mainTr else line.translation
             if (showTranslation && !lineTr.isNullOrBlank()) {
                 Text(

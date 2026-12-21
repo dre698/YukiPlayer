@@ -72,6 +72,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun onFlush() {
         state.fill(0f)
         running.fill(false)

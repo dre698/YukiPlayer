@@ -240,7 +240,7 @@ fun SongRow(
             .background(container)
             .then(if (pickProgress > 0.001f) Modifier.border(2.5.dp * pickProgress, scheme.primary.copy(alpha = pickProgress), rowShape) else Modifier)
             .combinedClickable(
-                onClick = { if (selecting && selection != null) selection.toggle(song.id) else onClick() },
+                onClick = { if (selecting) selection.toggle(song.id) else onClick() },
                 onLongClick = selection?.let { s -> { s.toggle(song.id) } },
             )
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),

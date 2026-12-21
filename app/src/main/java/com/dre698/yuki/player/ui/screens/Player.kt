@@ -857,10 +857,10 @@ private fun NowPlayingPill(
                 val from = ls.mini[MorphPart.Collapse]
                 val to = ls.full[MorphPart.Collapse]
                 val linked = from != null && to != null && !from.isEmpty && !to.isEmpty
-                val left = if (linked) lerp(from!!.left - to!!.left, 0f, t) else 0f
-                val top = if (linked) lerp(from!!.top - to!!.top, 0f, t) else 0f
-                val w = if (linked) lerp(from!!.width, size.width, t) else size.width
-                val h = if (linked) lerp(from!!.height, size.height, t) else size.height
+                val left = if (linked) lerp(from.left - to.left, 0f, t) else 0f
+                val top = if (linked) lerp(from.top - to.top, 0f, t) else 0f
+                val w = if (linked) lerp(from.width, size.width, t) else size.width
+                val h = if (linked) lerp(from.height, size.height, t) else size.height
                 val a = if (linked) 1f else smooth((p / 0.4f).coerceIn(0f, 1f))
                 drawRoundRect(
                     color = scheme.onPrimary.copy(alpha = scheme.onPrimary.alpha * a),
@@ -872,7 +872,7 @@ private fun NowPlayingPill(
                 val ca = 1f - smooth((p / 0.3f).coerceIn(0f, 1f))
                 if (linked && ca > 0f) {
                     val icon = 24.dp.toPx()
-                    translate(from!!.center.x - to!!.left - icon / 2f, from.center.y - to.top - icon / 2f) {
+                    translate(from.center.x - to.left - icon / 2f, from.center.y - to.top - icon / 2f) {
                         with(chevron) { draw(Size(icon, icon), alpha = ca, colorFilter = ColorFilter.tint(scheme.primary)) }
                     }
                 }

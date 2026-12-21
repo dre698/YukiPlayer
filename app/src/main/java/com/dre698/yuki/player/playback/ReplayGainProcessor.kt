@@ -41,6 +41,7 @@ class ReplayGainProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun onFlush() {
         // A seek or a new queue: start at the right level, do not glide from the old one.
         current = target

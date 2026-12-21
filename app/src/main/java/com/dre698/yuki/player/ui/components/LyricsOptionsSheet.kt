@@ -26,9 +26,9 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.FormatAlignCenter
-import androidx.compose.material.icons.rounded.FormatAlignRight
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
@@ -218,9 +218,9 @@ fun LyricsOptionsSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     val options = listOf(
-                                        Triple("start", Icons.Rounded.FormatAlignLeft, tr("Left")),
+                                        Triple("start", Icons.AutoMirrored.Rounded.FormatAlignLeft, tr("Left")),
                                         Triple("center", Icons.Rounded.FormatAlignCenter, tr("Center")),
-                                        Triple("end", Icons.Rounded.FormatAlignRight, tr("Right")),
+                                        Triple("end", Icons.AutoMirrored.Rounded.FormatAlignRight, tr("Right")),
                                     )
                                     options.forEachIndexed { i, (key, icon, label) ->
                                         val on = align == key

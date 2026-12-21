@@ -722,6 +722,8 @@ private fun PlayingBars(color: Color, playing: Boolean, modifier: Modifier = Mod
 }
 
 /** Swipe a row to the left to remove it; the red track grows under the row as it moves. */
+// confirmValueChange has no direct replacement; kept so the swipe behaves the same.
+@Suppress("DEPRECATION")
 @Composable
 private fun SwipeToRemove(onRemove: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme

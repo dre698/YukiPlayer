@@ -261,9 +261,9 @@ internal fun Modifier.seekFromPlayer(spots: MorphSpots, progress: () -> Float): 
     val from = spots.mini[MorphPart.Seek]
     val to = spots.full[MorphPart.Seek]
     val linked = f < 1f && from != null && to != null && !from.isEmpty && !to.isEmpty
-    val w = if (linked) (from!!.width + (to!!.width - from.width) * f).roundToInt().coerceAtLeast(0) else constraints.maxWidth
-    val dx = if (linked) (from!!.center.x - to!!.center.x) * (1f - f) else 0f
-    val dy = if (linked) (from!!.center.y - to!!.center.y) * (1f - f) else 0f
+    val w = if (linked) (from.width + (to.width - from.width) * f).roundToInt().coerceAtLeast(0) else constraints.maxWidth
+    val dx = if (linked) (from.center.x - to.center.x) * (1f - f) else 0f
+    val dy = if (linked) (from.center.y - to.center.y) * (1f - f) else 0f
     val placeable = measurable.measure(Constraints.fixedWidth(w))
     layout(constraints.maxWidth, placeable.height) {
         placeable.placeWithLayer((constraints.maxWidth - w) / 2, 0) {
@@ -284,9 +284,9 @@ internal fun Modifier.seekWithLyrics(spots: MorphSpots, progress: () -> Float): 
     val from = spots.mini[MorphPart.Seek]
     val to = spots.full[MorphPart.Seek]
     val linked = f > 0f && from != null && to != null && !from.isEmpty && !to.isEmpty
-    val w = if (linked) (from!!.width + (to!!.width - from.width) * f).roundToInt().coerceAtLeast(0) else constraints.maxWidth
-    val dx = if (linked) (to!!.center.x - from!!.center.x) * f else 0f
-    val dy = if (linked) (to!!.center.y - from!!.center.y) * f else 0f
+    val w = if (linked) (from.width + (to.width - from.width) * f).roundToInt().coerceAtLeast(0) else constraints.maxWidth
+    val dx = if (linked) (to.center.x - from.center.x) * f else 0f
+    val dy = if (linked) (to.center.y - from.center.y) * f else 0f
     val placeable = measurable.measure(Constraints.fixedWidth(w))
     layout(constraints.maxWidth, placeable.height) {
         placeable.placeWithLayer((constraints.maxWidth - w) / 2, 0) {

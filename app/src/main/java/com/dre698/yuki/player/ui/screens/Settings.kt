@@ -52,7 +52,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brush
-import androidx.compose.material.icons.rounded.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -70,7 +70,7 @@ import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
@@ -83,7 +83,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SortByAlpha
@@ -225,7 +225,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.AccountCircle, "Group by album artist", "List collaboration albums under the album artist (Android 11 and up)"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Album, "Minimum songs per album", "Hide albums with fewer songs than this from the album lists. The songs stay in your library"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Timer, "Minimum song length", "Hide songs shorter than this, like notification sounds and voice notes"),
-    Hit(SettingsCategory.LIBRARY, Icons.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
+    Hit(SettingsCategory.LIBRARY, Icons.AutoMirrored.Rounded.CallSplit, "Artist separators", "How tags with several artists are split"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.DeleteSweep, "Clear artist photos", "Removes downloaded photos"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Sync, "Full rescan", "Ask Android to scan storage for audio files again"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.RestartAlt, "Rebuild library", "Full rescan and forget every cached cover"),
@@ -561,7 +561,7 @@ private fun LibraryPage(onOpenExcludedFolders: () -> Unit, onOpenArtistSeparator
     Section(tr("Artists")) {
         SwitchRow(tr("Artist photos"), tr("Download photos from Deezer"), settings.artistPhotos, Icons.Rounded.Face)
         SwitchRow(tr("Group by album artist"), tr("List collaboration albums under the album artist (Android 11 and up)"), settings.groupByAlbumArtist, Icons.Rounded.AccountCircle)
-        ActionRow(tr("Artist separators"), tr("How tags with several artists are split"), Icons.Rounded.CallSplit, onClick = onOpenArtistSeparators)
+        ActionRow(tr("Artist separators"), tr("How tags with several artists are split"), Icons.AutoMirrored.Rounded.CallSplit, onClick = onOpenArtistSeparators)
         ActionRow(tr("Clear artist photos"), tr("Removes downloaded photos"), icon = Icons.Rounded.DeleteSweep) {
             ArtistImages.clear(context)
             Toast.makeText(context, tr("Artist photos cleared"), Toast.LENGTH_SHORT).show()
@@ -635,7 +635,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
         SwitchRow(tr("Show queue history"), tr("Show the songs already played above the current one in the queue"), settings.showQueueHistory, Icons.Rounded.History)
     }
     Section(tr("Volume")) {
-        SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.Rounded.VolumeUp)
+        SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.AutoMirrored.Rounded.VolumeUp)
         val replayGain by settings.replayGain.flow.collectAsStateWithLifecycle()
         AnimatedVisibility(replayGain) {
             val mode by settings.replayGainMode.flow.collectAsStateWithLifecycle()
@@ -1229,7 +1229,7 @@ private enum class MaintenanceAction(
 
 private fun BackupSection.icon(): ImageVector = when (this) {
     BackupSection.SETTINGS -> Icons.Rounded.Tune
-    BackupSection.PLAYLISTS -> Icons.Rounded.QueueMusic
+    BackupSection.PLAYLISTS -> Icons.AutoMirrored.Rounded.QueueMusic
     BackupSection.STATS -> Icons.Rounded.Insights
     BackupSection.LYRICS -> Icons.Rounded.Subtitles
     BackupSection.YT_LIBRARY -> Icons.Rounded.PlayCircle

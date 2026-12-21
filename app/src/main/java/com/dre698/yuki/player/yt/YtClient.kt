@@ -218,7 +218,6 @@ class YtClient(private val auth: YtAuth) {
             if (liked) "like/like" else "like/removelike",
             JSONObject().put("target", JSONObject().put("videoId", videoId)),
         )
-        Unit
     }
 
     /** Adds a song to one of the account's own playlists; a song already in it is skipped, not duplicated. */

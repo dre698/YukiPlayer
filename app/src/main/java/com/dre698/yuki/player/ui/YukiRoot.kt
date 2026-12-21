@@ -3,6 +3,7 @@
 package com.dre698.yuki.player.ui
 
 import androidx.compose.runtime.withFrameNanos
+import com.dre698.yuki.player.ui.screens.AiPlaylistLab
 import com.dre698.yuki.player.ui.screens.LyricsMorph
 import com.dre698.yuki.player.ui.screens.MORPH_EASING
 import com.dre698.yuki.player.ui.screens.MORPH_MS
@@ -189,6 +190,7 @@ private sealed interface Detail {
     data object ExcludedFolders : Detail
     data object LyricsSourceOrder : Detail
     data object Equalizer : Detail
+    data object PlaylistLab : Detail
     data object StreamingSources : Detail
     data object DeviceCapabilities : Detail
     /** The YouTube pages remember the page they were opened from, so back from an album returns to its artist. */
@@ -638,6 +640,13 @@ private fun MainContent() {
                 d is Detail.ExcludedFolders -> ExcludedFoldersScreen(bottomPadding) { detail = d.parent }
                 d is Detail.LyricsSourceOrder -> LyricsSourceOrderScreen(bottomPadding) { detail = d.parent }
                 d is Detail.Equalizer -> EqualizerScreen(bottomPadding) { detail = d.parent }
+                d is Detail.PlaylistLab -> AiPlaylistLab(
+                    pool = remember(coverSongs) { coverSongs.values.filter { it.videoId == null } },
+                    bottomPadding = bottomPadding,
+                    onBack = { detail = null },
+                ) { name, songs ->
+                    detail = Detail.OfPlaylist(app.playlists.create(name, songs.map { it.id }).id)
+                }
                 d is Detail.StreamingSources -> StreamingSourcesScreen(bottomPadding) { detail = d.parent }
                 d is Detail.DeviceCapabilities -> DeviceCapabilitiesScreen(bottomPadding) { detail = d.parent }
                 d is Detail.OfPlaylist -> {
@@ -697,6 +706,7 @@ private fun MainContent() {
                                 onDelete = { app.playlists.delete(it.id) },
                                 compact = true,
                                 songsById = coverSongs,
+                                onCreateWithAi = { detail = Detail.PlaylistLab },
                             )
                         },
                         { GenresTab(genres, bottomPadding) { detail = Detail.OfGenre(it.name) } },

@@ -702,9 +702,10 @@ fun PlaylistsTab(
     compact: Boolean = false,
     /** The songs by id, to draw the cover of a playlist from its first songs. */
     songsById: Map<Long, Song> = emptyMap(),
+    /** Opens the AI Playlist Lab, a page of its own. */
+    onCreateWithAi: () -> Unit,
 ) {
     var creating by remember { mutableStateOf(false) }
-    var aiCreating by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         if (compact) CompactHeader("${playlists.size} ${tr("playlists")}") { SortButton(Sorts.playlists, sort, onSort) }
         else ScreenHeader(tr("Playlists"), "${playlists.size} ${tr("playlists")}", trailing = { SortButton(Sorts.playlists, sort, onSort) })
@@ -714,7 +715,7 @@ fun PlaylistsTab(
                 Spacer(Modifier.width(8.dp))
                 Text(tr("New playlist"))
             }
-            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { aiCreating = true }, modifier = Modifier.height(56.dp)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onCreateWithAi, modifier = Modifier.height(56.dp)) {
                 Icon(Icons.Rounded.AutoAwesome, null)
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Create with AI"))
@@ -756,16 +757,6 @@ fun PlaylistsTab(
         }
     }
     if (creating) NewPlaylistDialog(onDismiss = { creating = false }, onCreate = { creating = false; onCreate(it) })
-    if (aiCreating) {
-        val app = LocalContext.current.yuki
-        AiPlaylistLab(
-            pool = remember(songsById) { songsById.values.filter { it.videoId == null } },
-            onDismiss = { aiCreating = false },
-        ) { name, songs ->
-            aiCreating = false
-            onOpen(app.playlists.create(name, songs.map { it.id }))
-        }
-    }
 }
 
 @Composable

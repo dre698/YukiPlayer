@@ -200,6 +200,11 @@ fun MoodChip(label: String, selected: Boolean, onClick: () -> Unit) {
         checked = selected,
         onCheckedChange = { onClick() },
         shapes = ToggleButtonDefaults.shapes(),
+        // Same fill as the unchosen options of ChoiceGroup, so a chip does not melt into the tile behind it.
+        colors = ToggleButtonDefaults.toggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { Text(label, maxLines = 1) }
 }

@@ -10,13 +10,12 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -188,8 +187,8 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
         LaunchedEffect(Unit) {
             // Let the page lay out first, or the start of the slide stutters.
             withFrameNanos { }
-            withFrameNanos { }
-            hidden.animateTo(0f, tween(350, easing = FastOutSlowInEasing))
+            // Fast off the mark, soft landing.
+            hidden.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
         }
         // Inside the dialog, so it listens to the dialog window's back gesture.
         PredictiveBackHandler { events ->
@@ -221,60 +220,74 @@ fun AiPlaylistLab(pool: List<Song>, onDismiss: () -> Unit, onResult: (name: Stri
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Box(Modifier.weight(1f)) {
                     CollapsingPage("AI Playlist Lab", onBack = { if (!busy) close() }) {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                        // Lazy, so opening only builds what is on screen.
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
-                            ChoiceGroup(listOf(false to tr("Local"), true to tr("Streaming")), stream) { stream = it }
-                            Part("Intent") {
-                                Tile {
-                                    Field(feel, "What should this playlist feel like?", lines = 3) { feel = it.take(200) }
-                                    Field(name, "Playlist name (optional)") { name = it.take(60) }
+                            item { ChoiceGroup(listOf(false to tr("Local"), true to tr("Streaming")), stream) { stream = it } }
+                            item {
+                                Part("Intent") {
+                                    Tile {
+                                        Field(feel, "What should this playlist feel like?", lines = 3) { feel = it.take(200) }
+                                        Field(name, "Playlist name (optional)") { name = it.take(60) }
+                                    }
                                 }
                             }
-                            Part("Mood") {
-                                Tile { Chips(MOODS, { it in moods }) { moods = if (it in moods) moods - it else moods + it } }
-                            }
-                            Part("Activity") {
-                                Tile { Chips(ACTIVITIES, { it in activities }) { activities = if (it in activities) activities - it else activities + it } }
-                            }
-                            Part("Era") { Tile { Chips(ERAS, { it == era }) { era = it } } }
-                            Part("Fine-tune") {
-                                Level("Energy", energy, "Calm", "Intense") { energy = it }
-                                Level("Discovery", discovery, "Familiar", "Deep cuts") { discovery = it }
-                                Tile {
-                                    Heading(tr("Length"), "$min–$max " + tr("songs"))
-                                    RangeSlider(
-                                        value = min.toFloat()..max.toFloat(),
-                                        onValueChange = { min = it.start.roundToInt(); max = it.endInclusive.roundToInt() },
-                                        valueRange = 1f..50f,
-                                    )
+                            item {
+                                Part("Mood") {
+                                    Tile { Chips(MOODS, { it in moods }) { moods = if (it in moods) moods - it else moods + it } }
                                 }
                             }
-                            Part("Filters") {
-                                Tile {
-                                    Field(genres, "Prioritize genres (optional)") { genres = it.take(80) }
-                                    Field(avoid, "Avoid genres (optional)") { avoid = it.take(80) }
-                                    Field(language, "Preferred language (optional)") { language = it.take(40) }
+                            item {
+                                Part("Activity") {
+                                    Tile { Chips(ACTIVITIES, { it in activities }) { activities = if (it in activities) activities - it else activities + it } }
                                 }
-                                Toggle("Prioritize favorites", favorites) { favorites = it }
-                                Toggle("Avoid explicit lyrics", clean) { clean = it }
                             }
-                            Column(
-                                Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .segment()
-                                    .clickable { showPrompt = !showPrompt }
-                                    .animateContentSize()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(tr("Prompt preview"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                    Icon(if (showPrompt) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                            item { Part("Era") { Tile { Chips(ERAS, { it == era }) { era = it } } } }
+                            item {
+                                Part("Fine-tune") {
+                                    Level("Energy", energy, "Calm", "Intense") { energy = it }
+                                    Level("Discovery", discovery, "Familiar", "Deep cuts") { discovery = it }
+                                    Tile {
+                                        Heading(tr("Length"), "$min–$max " + tr("songs"))
+                                        RangeSlider(
+                                            value = min.toFloat()..max.toFloat(),
+                                            onValueChange = { min = it.start.roundToInt(); max = it.endInclusive.roundToInt() },
+                                            valueRange = 1f..50f,
+                                        )
+                                    }
                                 }
-                                if (showPrompt) {
-                                    Text(request, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            item {
+                                Part("Filters") {
+                                    Tile {
+                                        Field(genres, "Prioritize genres (optional)") { genres = it.take(80) }
+                                        Field(avoid, "Avoid genres (optional)") { avoid = it.take(80) }
+                                        Field(language, "Preferred language (optional)") { language = it.take(40) }
+                                    }
+                                    Toggle("Prioritize favorites", favorites) { favorites = it }
+                                    Toggle("Avoid explicit lyrics", clean) { clean = it }
+                                }
+                            }
+                            item {
+                                Column(
+                                    Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .segment()
+                                        .clickable { showPrompt = !showPrompt }
+                                        .animateContentSize()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(tr("Prompt preview"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                        Icon(if (showPrompt) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                                    }
+                                    if (showPrompt) {
+                                        Text(request, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }

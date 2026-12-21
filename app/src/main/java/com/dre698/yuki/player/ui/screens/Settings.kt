@@ -2,6 +2,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.lyrics.AiTranslator
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -735,6 +736,25 @@ private fun LyricsPage(onOpenLyricsSourceOrder: () -> Unit) {
 private fun AiPage() {
     val context = LocalContext.current
     val settings = context.yuki.settings
+    val target by settings.translationLang.flow.collectAsStateWithLifecycle()
+    val from by settings.translateFrom.flow.collectAsStateWithLifecycle()
+    Section(tr("Translation language"), footer = tr("Auto-translate only runs for the chosen source. The translate button always works.")) {
+        Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(tr("Translate to"), fontWeight = FontWeight.SemiBold)
+            ChoiceGroup(
+                listOf("" to tr("App language"), "id" to "Indonesia", "en" to "English", "ja" to "日本語", "ko" to "한국어", "zh-CN" to "中文"),
+                target,
+                perRow = 2,
+            ) { settings.translationLang.set(it) }
+            Spacer(Modifier.padding(top = 8.dp))
+            Text(tr("Auto-translate from"), fontWeight = FontWeight.SemiBold)
+            ChoiceGroup(
+                listOf("all" to tr("All"), "ja" to tr("Japanese"), "ko" to tr("Korean"), "zh" to tr("Chinese"), "latin" to tr("Latin script")),
+                from,
+                perRow = 3,
+            ) { settings.translateFrom.set(it) }
+        }
+    }
     Section(tr("AI translation")) {
         val useAi by settings.useAiTranslation.flow.collectAsStateWithLifecycle()
         SwitchRow(tr("Translate with AI"), tr("Off: lyrics are translated with Google Translate"), settings.useAiTranslation, Icons.Rounded.AutoAwesome)
@@ -805,6 +825,29 @@ private fun AiStyleSection() {
     if (!useAi) return
     val style by settings.aiPromptStyle.flow.collectAsStateWithLifecycle()
     val safe by settings.aiSafeTokens.flow.collectAsStateWithLifecycle()
+    val saved by settings.aiCustomPrompt.flow.collectAsStateWithLifecycle()
+    var draft by remember { mutableStateOf<String?>(null) }
+    draft?.let { text ->
+        PredictiveAlertDialog(
+            onDismiss = { draft = null },
+            title = tr("AI prompt"),
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    val value = text.trim()
+                    settings.aiCustomPrompt.set(if (value == AiTranslator.defaultPrompt(safe).trim()) "" else value)
+                    draft = null
+                }) { Text(tr("Save")) }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { draft = AiTranslator.defaultPrompt(safe) }) { Text(tr("Reset")) }
+            },
+        ) {
+            Column {
+                Text(tr("Keep {target}, {style}, {lines} and the JSON array rule."), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { draft = it }, minLines = 6, maxLines = 12)
+            }
+        }
+    }
     Section(
         tr("Translation style"),
         footer = tr("Only the wording changes. The rules that keep every translation matched to its line always stay."),
@@ -833,6 +876,9 @@ private fun AiStyleSection() {
                 Spacer(Modifier.padding(top = 8.dp))
                 PrefTextField(tr("Your instruction"), settings.aiCustomStyle)
             }
+        }
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = { draft = saved.ifBlank { AiTranslator.defaultPrompt(safe) } }) {
+            Text(tr("View or edit AI prompt"))
         }
         SwitchRow(
             tr("Safe token mode"),

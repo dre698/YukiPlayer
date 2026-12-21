@@ -119,7 +119,27 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
         }
     }
 
+    private fun targetLang() = settings.translationLang.flow.value.ifBlank { settings.language.flow.value }
+
+    /** Whether auto-translate covers the script these lyrics are written in. */
+    private fun fromAllowed(lyrics: Lyrics): Boolean {
+        val from = settings.translateFrom.flow.value
+        if (from == "all") return true
+        val text = lyrics.lines.joinToString("") { it.text }
+        val kana = text.any { it in '\u3040'..'\u30ff' }
+        val hangul = text.any { it in '\uac00'..'\ud7a3' }
+        val han = text.any { it in '\u4e00'..'\u9fff' }
+        return when (from) {
+            "ja" -> kana
+            "ko" -> hangul
+            "zh" -> han && !kana
+            else -> !kana && !hangul && !han
+        }
+    }
+
     init {
+        scope.launch { settings.translationLang.flow.drop(1).collect { reenrich() } }
+        scope.launch { settings.translateFrom.flow.drop(1).collect { reenrich() } }
         scope.launch { settings.useAiTranslation.flow.drop(1).collect { reenrich() } }
         // Switching the app language, or turning translation on, redoes the translation of the open lyrics.
         scope.launch { settings.language.flow.drop(1).collect { reenrich() } }
@@ -149,7 +169,7 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
             onMessage(tr("No lyrics loaded"))
             return
         }
-        val lang = settings.language.flow.value
+        val lang = targetLang()
         // A translation made by another engine than the selected one may be redone.
         val base = if (_translator.value != null && _translator.value != repo.engineLabel()) stripGenerated(lyrics) else lyrics
         if (!wantsTranslation(base, lang)) {
@@ -167,7 +187,7 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
                         else tr("Lyrics translated") + " (" + r.engine + ")"
                     )
                 }
-                LyricsRepository.TranslateResult.SameLanguage -> onMessage(tr("Lyrics are already in the app language"))
+                LyricsRepository.TranslateResult.SameLanguage -> onMessage(tr("Lyrics are already in the target language"))
                 LyricsRepository.TranslateResult.Failed -> onMessage(tr("Couldn't translate lyrics. Check your connection."))
             }
         }
@@ -196,13 +216,13 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
         transJob?.cancel()
         // Saved translation first (no request); otherwise translate automatically when allowed.
         transJob = scope.launch {
-            val lang = settings.language.flow.value
+            val lang = targetLang()
             val saved = repo.cachedTranslation(song, base, lang)
             if (saved != null) {
-                applyTranslation(song, base.lines.size, saved, repo.engineLabel())
+                applyTranslation(song, base.lines.size, saved, repo.cachedLabel(song, lang))
                 return@launch
             }
-            if (settings.fetchOnline.flow.value && settings.showTranslation.flow.value && wantsTranslation(base, lang)) {
+            if (settings.fetchOnline.flow.value && settings.showTranslation.flow.value && wantsTranslation(base, lang) && fromAllowed(base)) {
                 val r = repo.translateOnline(song, base, lang)
                 if (r is LyricsRepository.TranslateResult.Done) {
                     val label = if (r.note != null) r.engine + " · " + tr("AI failed") else r.engine

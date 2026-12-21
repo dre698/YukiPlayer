@@ -18,10 +18,11 @@ internal class AiConfig(
     val style: String = "natural",
     val customStyle: String = "",
     val safe: Boolean = false,
+    val customPrompt: String = "",
 ) {
     /** Part of the cache tag, so a translation made in one style is never shown as another's. Natural keeps the old tag. */
     val styleTag: String
-        get() = when {
+        get() = (if (customPrompt.isBlank()) "" else "_p" + Integer.toHexString(customPrompt.hashCode())) + when {
             style == "custom" && customStyle.isNotBlank() -> "_c" + Integer.toHexString(customStyle.trim().hashCode())
             style in AiStyles.presets.keys && style != "natural" -> "_$style"
             else -> ""
@@ -39,7 +40,7 @@ internal class AiConfig(
             val model = s.aiModel.flow.value.trim()
                 .ifEmpty { if (provider == "openai") "gpt-4o-mini" else "gemini-3.5-flash-lite" }
             val base = s.aiBaseUrl.flow.value.trim().ifEmpty { "https://api.openai.com/v1" }
-            return AiConfig(provider, key, model, base, s.aiPromptStyle.flow.value, s.aiCustomStyle.flow.value.trim().take(AiStyles.CUSTOM_MAX), s.aiSafeTokens.flow.value)
+            return AiConfig(provider, key, model, base, s.aiPromptStyle.flow.value, s.aiCustomStyle.flow.value.trim().take(AiStyles.CUSTOM_MAX), s.aiSafeTokens.flow.value, s.aiCustomPrompt.flow.value.trim())
         }
     }
 }
@@ -99,29 +100,33 @@ internal object AiTranslator {
     }
 
     private fun prompt(cfg: AiConfig, target: String, lines: List<String>): String {
-        val style = AiStyles.instruction(cfg, target)
-        if (cfg.safe) return """
-Translate these song lyric lines into $target. The input is a JSON array; output ONLY a JSON array of strings with the same number of elements in the same order. Never merge, split, drop or reorder lines, keep empty lines empty, add no notes or markdown. $style Translate every language that appears in the lines; only names and meaningless sounds may stay. Output $SAME only if every line is already in $target.
-${JSONArray(lines)}
-""".trimIndent()
-        return full(target, style, lines)
+        var template = cfg.customPrompt.ifBlank { defaultPrompt(cfg.safe) }
+        if ("{lines}" !in template) template += "\n{lines}"
+        // Lyrics go in last, so nothing inside them is treated as a placeholder.
+        return template.replace("{style}", AiStyles.instruction(cfg, target))
+            .replace("{target}", target)
+            .replace("{lines}", JSONArray(lines).toString())
     }
 
-    private fun full(target: String, style: String, lines: List<String>): String = """
-<task>Translate song lyrics into $target.</task>
+    /** The built-in prompt with its {target}, {style} and {lines} placeholders. */
+    fun defaultPrompt(safe: Boolean): String = if (safe) """
+Translate these song lyric lines into {target}. The input is a JSON array; output ONLY a JSON array of strings with the same number of elements in the same order. Never merge, split, drop or reorder lines, keep empty lines empty, add no notes or markdown. {style} Translate every language that appears in the lines; only names and meaningless sounds may stay. Output $SAME only if every line is already in {target}.
+{lines}
+""".trimIndent() else """
+<task>Translate song lyrics into {target}.</task>
 
 <rules>
 - The input is a JSON array of lyric lines. Output ONLY a JSON array of strings with exactly the same number of elements, in the same order: element N is the translation of line N.
 - NEVER merge, split, drop or reorder lines. Keep an empty line empty.
 - NEVER add explanations, labels, numbering, markdown or code fences.
-- $style
-- Lyrics often mix languages: words or phrases inside a line (e.g. English words in a Japanese line), or whole lines in a second language. Translate EVERY language in the lines into $target, not only the dominant one. Never leave a foreign word or line untranslated; only names, brand names and meaningless sounds (la la la, oh, yeah) may stay as they are.
-- A line that is already in $target stays as it is.
-- Output $SAME ONLY if every single line is already in $target (names and sounds aside). If any line is in another language, translate the lyrics.
+- {style}
+- Lyrics often mix languages: words or phrases inside a line (e.g. English words in a Japanese line), or whole lines in a second language. Translate EVERY language in the lines into {target}, not only the dominant one. Never leave a foreign word or line untranslated; only names, brand names and meaningless sounds (la la la, oh, yeah) may stay as they are.
+- A line that is already in {target} stays as it is.
+- Output $SAME ONLY if every single line is already in {target} (names and sounds aside). If any line is in another language, translate the lyrics.
 </rules>
 
 <lyrics>
-${JSONArray(lines)}
+{lines}
 </lyrics>
 """.trimIndent()
 

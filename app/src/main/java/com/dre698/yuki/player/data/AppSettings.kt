@@ -75,6 +75,12 @@ class AppSettings(context: Context) {
     /** How the AI translates: "natural", "literal", "poetic", "casual" or "custom" (then [aiCustomStyle] is the instruction). */
     val aiPromptStyle = StringPref(prefs, "ai_prompt_style", "natural")
     val aiCustomStyle = StringPref(prefs, "ai_custom_style", "")
+    /** The user's edited prompt; blank uses the built-in one. */
+    val aiCustomPrompt = StringPref(prefs, "ai_custom_prompt", "")
+    /** Language lyrics are translated into; blank follows the app language. */
+    val translationLang = StringPref(prefs, "translation_lang", "")
+    /** Only auto-translate lyrics written in this: "all", "ja", "ko", "zh" or "latin". */
+    val translateFrom = StringPref(prefs, "translate_from", "all")
     /** Shorter instructions and a cap on the lines sent per song, to spend fewer tokens. */
     val aiSafeTokens = BoolPref(prefs, "ai_safe_tokens", false)
 

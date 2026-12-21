@@ -301,9 +301,20 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         return if (out.isEmpty()) TranslateResult.SameLanguage else TranslateResult.Done(out, engine)
     }
 
+    /** Left when the AI failed and Google's result was saved, so loading the song again does not spend tokens. */
+    private fun failMark(song: Song, lang: String, ai: AiConfig) = File(transDir, "${song.id}_${lang}_${cacheTag(ai)}.failed")
+
+    /** Which engine the saved translation of [song] comes from. */
+    fun cachedLabel(song: Song, lang: String): String {
+        val ai = aiConfig()
+        return if (ai != null && failMark(song, lang, ai).isFile) GOOGLE else engineLabel(ai)
+    }
+
     /** Translation saved earlier for [song] by the engine now in use, by line index; no network. */
     suspend fun cachedTranslation(song: Song, lyrics: Lyrics, lang: String): Map<Int, String>? = withContext(Dispatchers.IO) {
-        val known = readKnown(transFile(song, lang, cacheTag(aiConfig())))
+        val ai = aiConfig()
+        val failed = ai != null && failMark(song, lang, ai).isFile
+        val known = readKnown(transFile(song, lang, cacheTag(if (failed) null else ai)))
         if (known.isEmpty() || SAME_LANGUAGE in known) return@withContext null
         // A translation saved before ad-libs were translated lacks them: translate again, only the missing texts.
         if (lyrics.lines.any { l -> adLibOf(l)?.let { it !in known } == true }) return@withContext null
@@ -325,7 +336,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         val ai = aiConfig()
         if (ai != null) {
             try {
-                return@withContext viaAi(song, lyrics, idx, lang, ai)
+                return@withContext viaAi(song, lyrics, idx, lang, ai).also { failMark(song, lang, ai).delete() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -333,6 +344,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
             }
         }
         val r = viaGoogle(song, lyrics, idx, lang)
+        if (ai != null && r is TranslateResult.Done) runCatching { failMark(song, lang, ai).createNewFile() }
         if (note != null && r is TranslateResult.Done) TranslateResult.Done(r.lines, r.engine, note) else r
     }
 

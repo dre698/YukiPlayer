@@ -156,7 +156,7 @@ fun FloatingNavBar(
                             },
                             flush = flush,
                             iconSize = iconSize,
-                            onClick = { if (index != selectedIndex) onSelect(index) },
+                            onClick = { onSelect(index) },
                         )
                     }
                 },

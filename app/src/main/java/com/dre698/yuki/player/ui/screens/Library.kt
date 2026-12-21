@@ -758,20 +758,12 @@ fun PlaylistsTab(
     if (creating) NewPlaylistDialog(onDismiss = { creating = false }, onCreate = { creating = false; onCreate(it) })
     if (aiCreating) {
         val app = LocalContext.current.yuki
-        AiPickDialog(
-            title = tr("Create with AI"),
-            hint = tr("Describe the playlist, for example: calm songs for a rainy evening. Local picks from your library, Streaming searches YouTube Music."),
-            confirmLabel = tr("Create"),
-            kind = "playlist",
+        AiPlaylistLab(
             pool = remember(songsById) { songsById.values.filter { it.videoId == null } },
-            allowStream = true,
-            keepFirst = 0,
-            min = 10,
-            max = 40,
             onDismiss = { aiCreating = false },
-        ) { prompt, songs ->
+        ) { name, songs ->
             aiCreating = false
-            onOpen(app.playlists.create("AI: " + prompt.take(40), songs.map { it.id }))
+            onOpen(app.playlists.create(name, songs.map { it.id }))
         }
     }
 }

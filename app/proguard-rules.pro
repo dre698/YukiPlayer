@@ -23,3 +23,6 @@
 
 # WorkManager (used by Glance widgets): Room creates WorkDatabase_Impl reflectively.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# WorkManager creates input mergers reflectively; without this Glance widgets never update.
+-keep class * extends androidx.work.InputMerger { <init>(); }

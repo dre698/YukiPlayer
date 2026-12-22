@@ -28,7 +28,8 @@ object StreamResolver {
     private const val UNCAPPED = Int.MAX_VALUE
 
     /** Cache key: a capped (low quality) stream of a song is not the same stream as its best one. */
-    private fun keyOf(videoId: String, maxKbps: Int) = if (maxKbps == UNCAPPED) videoId else "$videoId@$maxKbps"
+    private fun keyOf(videoId: String, maxKbps: Int, m4aOnly: Boolean = false) =
+        (if (maxKbps == UNCAPPED) videoId else "$videoId@$maxKbps") + if (m4aOnly) "#m4a" else ""
 
     @Volatile private var ready = false
 
@@ -98,18 +99,19 @@ object StreamResolver {
     /**
      * One resolve per id at a time: playback waits for a running prefetch instead of repeating it.
      * [maxKbps] picks the best stream at or below that bitrate (the lowest one when none fits).
+     * [m4aOnly] skips WebM streams, which MediaStore refuses to save as audio.
      */
-    fun resolve(videoId: String, maxKbps: Int = UNCAPPED): Resolved {
-        val key = keyOf(videoId, maxKbps)
+    fun resolve(videoId: String, maxKbps: Int = UNCAPPED, m4aOnly: Boolean = false): Resolved {
+        val key = keyOf(videoId, maxKbps, m4aOnly)
         cached(key)?.let { return it }
         synchronized(locks.getOrPut(key) { Any() }) {
             cached(key)?.let { return it }
-            return resolveUncached(videoId, maxKbps)
+            return resolveUncached(videoId, maxKbps, m4aOnly)
         }
     }
 
-    private fun resolveUncached(videoId: String, maxKbps: Int): Resolved {
-        val cacheKey = keyOf(videoId, maxKbps)
+    private fun resolveUncached(videoId: String, maxKbps: Int, m4aOnly: Boolean): Resolved {
+        val cacheKey = keyOf(videoId, maxKbps, m4aOnly)
         val reasons = StringBuilder()
         val loggedIn = auth?.cookie?.isNotEmpty() == true
         for (c in clients) {
@@ -117,7 +119,7 @@ object StreamResolver {
             val key = "${c.name}:$loggedIn"
             if ((cooldown[key] ?: 0L) > System.currentTimeMillis()) continue
             lastReason.remove()
-            val result = runCatching { resolveInnerTube(videoId, c, maxKbps) }
+            val result = runCatching { resolveInnerTube(videoId, c, maxKbps, m4aOnly) }
             val r = result.getOrNull()?.takeIf { probe(it) }
             if (r != null) {
                 cache[cacheKey] = r to System.currentTimeMillis()
@@ -133,7 +135,7 @@ object StreamResolver {
         try {
             init()
             val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
-            val all = info.audioStreams.filter { it.isUrl }
+            val all = info.audioStreams.filter { it.isUrl && (!m4aOnly || it.format?.suffix == "m4a") }
             // NewPipe reports the average bitrate in kbps. Under a cap: the best that fits, then the rest from the lowest up.
             val candidates = if (maxKbps == UNCAPPED) {
                 all.sortedByDescending { it.averageBitrate }
@@ -183,7 +185,7 @@ object StreamResolver {
         false
     }
 
-    private fun resolveInnerTube(videoId: String, spec: ClientSpec, maxKbps: Int): Resolved? {
+    private fun resolveInnerTube(videoId: String, spec: ClientSpec, maxKbps: Int, m4aOnly: Boolean): Resolved? {
         val client = JSONObject()
             .put("clientName", spec.name)
             .put("clientVersion", spec.version)
@@ -236,7 +238,7 @@ object StreamResolver {
                 return null
             }
             val audio = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
-                .filter { it.optString("mimeType").startsWith("audio/") && it.optString("url").isNotEmpty() }
+                .filter { it.optString("mimeType").startsWith(if (m4aOnly) "audio/mp4" else "audio/") && it.optString("url").isNotEmpty() }
             val best = pickFormat(audio, maxKbps)
             if (best == null) {
                 lastReason.set("no direct audio url (ciphered)")

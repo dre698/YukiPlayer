@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.MediaScannerConnection
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -113,10 +112,9 @@ class Downloads(
 
     private fun download(song: Song): DownloadMeta {
         val vid = song.videoId ?: throw IOException("not a YouTube Music song")
-        val r = StreamResolver.resolve(vid)
-        val webm = Uri.parse(r.url).getQueryParameter("mime").orEmpty().contains("webm")
-        val ext = if (webm) "webm" else "m4a"
-        val mime = if (webm) "audio/webm" else "audio/mp4"
+        val r = StreamResolver.resolve(vid, m4aOnly = true)
+        val ext = "m4a"
+        val mime = "audio/mp4"
         val artist = song.artist.trim()
         val base = (if (artist.isNotEmpty()) "$artist - ${song.title}" else song.title).replace(Regex("[\\\\/:*?\"<>|]"), "_")
         val sink = openSink(song, base, ext, mime)

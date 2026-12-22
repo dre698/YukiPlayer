@@ -13,11 +13,11 @@ import com.dre698.yuki.player.data.PlaylistStore
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.playback.QueueEntry
 import com.dre698.yuki.player.ui.theme.AlbumSeeds
+import com.dre698.yuki.player.ui.theme.themeStyleOf
 import com.dre698.yuki.player.ui.theme.isGraySeed
 import com.dre698.yuki.player.ui.theme.paletteStyleOf
 import com.dre698.yuki.player.ui.theme.toGrayscale
 import com.dre698.yuki.player.yuki
-import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -69,11 +69,9 @@ class WidgetPalette(private val light: ColorScheme, private val dark: ColorSchem
     val divider = ColorProvider(day = light.onSurface.copy(alpha = 0.15f), night = dark.onSurface.copy(alpha = 0.15f))
 }
 
-private val FallbackSeed = Color(0xFF1E3A8A)
-
 private suspend fun paletteFor(context: Context, song: com.dre698.yuki.player.data.Song?): WidgetPalette {
     val settings = context.yuki.settings
-    val seed = if (song != null && settings.albumTheme.flow.value) {
+    val seed = if (song != null && (settings.albumTheme.flow.value || settings.albumThemeApp.flow.value)) {
         AlbumSeeds.seed(context, song, settings.colorAccuracy.flow.value)
     } else null
     if (seed != null) {
@@ -93,11 +91,11 @@ private suspend fun paletteFor(context: Context, song: com.dre698.yuki.player.da
     // Same base scheme as the app theme.
     val base = if (settings.dynamicColor.flow.value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Color(context.getColor(android.R.color.system_accent1_500))
-    } else FallbackSeed
+    } else Color(settings.themeColor.flow.value)
     fun scheme(dark: Boolean) = dynamicColorScheme(
         seedColor = base,
         isDark = dark,
-        style = PaletteStyle.TonalSpot,
+        style = themeStyleOf(settings.themeStyle.flow.value),
         specVersion = ColorSpec.SpecVersion.SPEC_2025,
     )
     return WidgetPalette(scheme(false), scheme(true))

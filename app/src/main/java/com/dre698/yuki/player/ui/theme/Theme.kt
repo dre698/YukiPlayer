@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -24,7 +25,15 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 
-private val FallbackSeed = Color(0xFF1E3A8A)
+/** The palette style stored in the settings; TonalSpot when the name is unknown. */
+internal fun themeStyleOf(name: String): PaletteStyle = PaletteStyle.entries.firstOrNull { it.name == name } ?: PaletteStyle.TonalSpot
+
+internal fun ColorScheme.pureBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+)
 
 internal val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -55,28 +64,24 @@ fun YukiTheme(content: @Composable () -> Unit) {
     val amoled by settings.amoledBlack.flow.collectAsStateWithLifecycle()
     val dynamic by settings.dynamicColor.flow.collectAsStateWithLifecycle()
 
+    val themeColor by settings.themeColor.flow.collectAsStateWithLifecycle()
+    val styleName by settings.themeStyle.flow.collectAsStateWithLifecycle()
+
     val seed = if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Color(context.getColor(android.R.color.system_accent1_500))
     } else {
-        FallbackSeed
+        Color(themeColor)
     }
-    val base = remember(seed, dark) {
+    val base = remember(seed, dark, styleName) {
         dynamicColorScheme(
             seedColor = seed,
             isDark = dark,
-            style = PaletteStyle.TonalSpot,
+            style = themeStyleOf(styleName),
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
     }
     val scheme = remember(base, dark, amoled) {
-        if (dark && amoled) {
-            base.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                surfaceDim = Color.Black,
-                surfaceContainerLowest = Color.Black,
-            )
-        } else base
+        if (dark && amoled) base.pureBlack() else base
     }
     // The system bars follow the app theme, which can differ from the system one.
     val view = LocalView.current
@@ -93,6 +98,7 @@ fun YukiTheme(content: @Composable () -> Unit) {
         motionScheme = MotionScheme.expressive(),
         shapes = ExpressiveShapes,
         typography = Typography(),
-        content = content,
-    )
+    ) {
+        AppAlbumTheme(content)
+    }
 }

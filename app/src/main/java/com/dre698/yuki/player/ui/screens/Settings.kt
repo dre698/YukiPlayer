@@ -2,6 +2,15 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.ui.theme.themeStyleOf
+import com.dre698.yuki.player.ui.theme.appDarkTheme
+import com.dre698.yuki.player.data.DefaultThemeColor
+import com.dre698.yuki.player.data.AppSettings
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.PaletteStyle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.horizontalScroll
 import com.dre698.yuki.player.lyrics.AiTranslator
 import android.content.Context
 import android.content.ClipData
@@ -218,7 +227,10 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.SwapHoriz, "Scrolling title", "Long titles scroll instead of being cut off"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Wallpaper, "Wallpaper colors", "Take the accent color from your wallpaper"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ColorLens, "Album colors in player", "Tint the player with colors from the cover"),
-    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show in the player"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Color style", "How strongly the cover colors show"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.ColorLens, "Theme color", "Pick the accent color of the app"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Brush, "Theme style", "How the theme color is turned into a palette"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Album, "Album colors in app", "Theme the whole app with colors from the cover"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Tune, "Color accuracy", "How closely the player colors follow the cover"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.FolderOff, "Excluded folders", "Hide songs from chosen folders"),
     Hit(SettingsCategory.LIBRARY, Icons.Rounded.Face, "Artist photos", "Download photos from Deezer"),
@@ -430,6 +442,112 @@ private fun GeneralPage() {
     }
 }
 
+private val ThemeColorOptions: List<Int> = listOf(DefaultThemeColor) + listOf(
+    0xFFF44336, 0xFFE91E63, 0xFF9C27B0, 0xFF673AB7, 0xFF3F51B5, 0xFF2196F3, 0xFF00BCD4,
+    0xFF009688, 0xFF4CAF50, 0xFFFFEB3B, 0xFFFF9800, 0xFF795548, 0xFF607D8B,
+).map { it.toInt() }
+
+/** Preset swatches and a custom color. Picking one turns the wallpaper colors off. */
+@Composable
+private fun ThemeColorPicker(settings: AppSettings) {
+    val selected by settings.themeColor.flow.collectAsStateWithLifecycle()
+    val styleName by settings.themeStyle.flow.collectAsStateWithLifecycle()
+    val wallpaper by settings.dynamicColor.flow.collectAsStateWithLifecycle()
+    val usesWallpaper = wallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dark = appDarkTheme()
+    var picking by remember { mutableStateOf(false) }
+    fun pick(color: Int) {
+        settings.themeColor.set(color)
+        settings.dynamicColor.set(false)
+    }
+    Column(Modifier.segment().padding(vertical = 12.dp)) {
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            RowHeader(Icons.Rounded.ColorLens, tr("Theme color"), tr("Pick the accent color of the app"))
+        }
+        Row(
+            Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ThemeColorOptions.forEach { color ->
+                ColorTile(color, !usesWallpaper && selected == color, themeStyleOf(styleName), dark) { pick(color) }
+            }
+        }
+        TextButton(
+            shapes = ButtonDefaults.shapes(),
+            onClick = { picking = true },
+            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+        ) { Text(tr("Custom color")) }
+    }
+    if (picking) {
+        CustomColorDialog(selected, onDismiss = { picking = false }) {
+            pick(it)
+            picking = false
+        }
+    }
+}
+
+/** A swatch of the scheme a seed gives: primary container on top, tertiary container below. */
+@Composable
+private fun ColorTile(color: Int, selected: Boolean, style: PaletteStyle, dark: Boolean, onClick: () -> Unit) {
+    val scheme = remember(color, style, dark) {
+        dynamicColorScheme(seedColor = Color(color), isDark = dark, style = style, specVersion = ColorSpec.SpecVersion.SPEC_2025)
+    }
+    Box(
+        Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.size(44.dp).clip(CircleShape)) {
+            Box(Modifier.fillMaxWidth().weight(1f).background(scheme.primaryContainer))
+            Box(Modifier.fillMaxWidth().weight(1f).background(scheme.tertiaryContainer))
+        }
+        Box(
+            Modifier.size(if (selected) 26.dp else 18.dp).clip(CircleShape).background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = scheme.onPrimary)
+        }
+    }
+}
+
+@Composable
+private fun CustomColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val start = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
+    var hue by remember { mutableFloatStateOf(start[0]) }
+    var saturation by remember { mutableFloatStateOf(start[1]) }
+    var value by remember { mutableFloatStateOf(start[2]) }
+    val color = android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value))
+    PredictiveAlertDialog(
+        onDismiss = onDismiss,
+        title = tr("Custom color"),
+        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(color) }) { Text(tr("Save")) } },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(tr("Cancel")) } },
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(20.dp)).background(Color(color)))
+            Text("H", Modifier.padding(top = 12.dp))
+            Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+            Text("S")
+            Slider(value = saturation, onValueChange = { saturation = it })
+            Text("V")
+            Slider(value = value, onValueChange = { value = it })
+        }
+    }
+}
+
+@Composable
+private fun ThemeStylePicker(pref: StringPref) {
+    val style by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Brush, tr("Theme style"), tr("How the theme color is turned into a palette"))
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(
+            PaletteStyle.entries.map { it.name to it.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ") },
+            style,
+            perRow = 2,
+        ) { pref.set(it) }
+    }
+}
+
 @Composable
 private fun AppearancePage() {
     val settings = LocalContext.current.yuki.settings
@@ -450,10 +568,13 @@ private fun AppearancePage() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SwitchRow(tr("Wallpaper colors"), tr("Take the accent color from your wallpaper"), settings.dynamicColor, Icons.Rounded.Wallpaper)
         }
+        ThemeColorPicker(settings)
+        ThemeStylePicker(settings.themeStyle)
+        SwitchRow(tr("Album colors in app"), tr("Theme the whole app with colors from the cover"), settings.albumThemeApp, Icons.Rounded.Album)
         SwitchRow(tr("Album colors in player"), tr("Tint the player with colors from the cover"), settings.albumTheme, Icons.Rounded.ColorLens)
         val paletteKey by settings.albumPalette.flow.collectAsStateWithLifecycle()
         Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            RowHeader(Icons.Rounded.Brush, tr("Color style"), tr("How strongly the cover colors show in the player"))
+            RowHeader(Icons.Rounded.Brush, tr("Color style"), tr("How strongly the cover colors show"))
             Spacer(Modifier.padding(top = 8.dp))
             ChoiceGroup(
                 listOf("tonal_spot" to "Tonal Spot", "vibrant" to "Vibrant", "expressive" to "Expressive", "fruit_salad" to "Fruit Salad"),

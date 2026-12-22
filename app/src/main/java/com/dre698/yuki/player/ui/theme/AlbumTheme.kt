@@ -98,9 +98,33 @@ fun AlbumTheme(
     spec: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2021,
     content: @Composable () -> Unit,
 ) {
+    val appWide by LocalContext.current.yuki.settings.albumThemeApp.flow.collectAsStateWithLifecycle()
+    val playerOn by LocalContext.current.yuki.settings.albumTheme.flow.collectAsStateWithLifecycle()
+    // With album colors across the app, the surrounding theme already is the cover's.
+    CoverTheme(song, playerOn && !appWide, spec, root = false, content)
+}
+
+/** The app-wide part of the album colors: themes everything from the cover of the current song. */
+@Composable
+internal fun AppAlbumTheme(content: @Composable () -> Unit) {
+    val app = LocalContext.current.yuki
+    val enabled by app.settings.albumThemeApp.flow.collectAsStateWithLifecycle()
+    val song by app.controller.currentSong.collectAsStateWithLifecycle()
+    CoverTheme(song, enabled, ColorSpec.SpecVersion.SPEC_2025, root = true, content)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CoverTheme(
+    song: Song?,
+    enabled: Boolean,
+    spec: ColorSpec.SpecVersion,
+    root: Boolean,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val settings = context.yuki.settings
-    val enabled by settings.albumTheme.flow.collectAsStateWithLifecycle()
+    val amoled by settings.amoledBlack.flow.collectAsStateWithLifecycle()
     val paletteKey by settings.albumPalette.flow.collectAsStateWithLifecycle()
     val accuracy by settings.colorAccuracy.flow.collectAsStateWithLifecycle()
     val dark = appDarkTheme()
@@ -110,7 +134,7 @@ fun AlbumTheme(
     LaunchedEffect(song?.id, enabled, accuracy, AlbumSeeds.version) {
         seed = if (enabled && song != null) AlbumSeeds.seed(context, song, accuracy) else null
     }
-    val target = remember(seed, dark, base, paletteKey, spec) {
+    val target = remember(seed, dark, base, paletteKey, spec, amoled) {
         seed?.let {
             val scheme = dynamicColorScheme(
                 seedColor = it,
@@ -118,11 +142,12 @@ fun AlbumTheme(
                 style = paletteStyleOf(paletteKey),
                 specVersion = spec,
             )
-            if (isGraySeed(it.toArgb())) scheme.toGrayscale() else scheme
+            val colored = if (isGraySeed(it.toArgb())) scheme.toGrayscale() else scheme
+            if (root && dark && amoled) colored.pureBlack() else colored
         } ?: base
     }
     MaterialExpressiveTheme(
-        colorScheme = animated(target),
+        colorScheme = if (root) target else animated(target),
         motionScheme = MotionScheme.expressive(),
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,

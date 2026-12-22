@@ -57,6 +57,9 @@ class StringListPref(private val prefs: SharedPreferences, private val key: Stri
     fun reset() = set(default)
 }
 
+/** The app's own blue, used until another theme color is picked. */
+const val DefaultThemeColor = 0xFF1E3A8A.toInt()
+
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("yuki_settings", Context.MODE_PRIVATE)
 
@@ -153,6 +156,12 @@ class AppSettings(context: Context) {
 
     val dynamicColor = BoolPref(prefs, "dynamic_color", true)
     val albumTheme = BoolPref(prefs, "album_theme", true)
+    /** The whole app takes its colors from the cover of the current song, not only the player. */
+    val albumThemeApp = BoolPref(prefs, "album_theme_app", false)
+    /** ARGB seed of the app theme when wallpaper colors are off. */
+    val themeColor = IntPref(prefs, "theme_color", DefaultThemeColor)
+    /** Palette style of the app theme, a PaletteStyle name. */
+    val themeStyle = StringPref(prefs, "theme_style", "TonalSpot")
     /** What shows beside the current cover in the player: "none", "one" (only the next cover) or "both". Starts from the old on/off switch. */
     val carouselStyle = StringPref(prefs, "carousel_style", if (prefs.getBoolean("cover_carousel", true)) "both" else "none")
 

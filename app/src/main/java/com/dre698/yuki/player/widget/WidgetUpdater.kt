@@ -45,7 +45,13 @@ object WidgetUpdater {
                 settings.colorAccuracy.flow,
                 settings.dynamicColor.flow,
             ) { enabled, palette, accuracy, dynamic -> listOf(enabled, palette, accuracy, dynamic) }
-            combine(playback, upNext, favorite, colors) { a, b, c, d -> listOf(a, b, c, d) }
+            val theme = combine(
+                settings.themeColor.flow,
+                settings.themeStyle.flow,
+                settings.albumThemeApp.flow,
+            ) { color, style, appWide -> listOf(color, style, appWide) }
+            val allColors = combine(colors, theme) { a, b -> a + b }
+            combine(playback, upNext, favorite, allColors) { a, b, c, d -> listOf(a, b, c, d) }
                 .drop(1)
                 .debounce(200)
                 .collect { updateAll(app) }

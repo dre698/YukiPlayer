@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -121,7 +120,6 @@ internal fun ArtCarousel(
                 pageSong,
                 Modifier
                     .aspectRatio(1f)
-                    .clip(shape)
                     .clickable { onOpenAlbum(pageSong) }
                     .graphicsLayer {
                         val offset = (pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)

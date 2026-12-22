@@ -440,6 +440,9 @@ private fun GeneralPage() {
     Section(tr("Feedback")) {
         SwitchRow(tr("Haptic feedback"), tr("Vibrate lightly when switching tabs"), settings.hapticFeedback, Icons.Rounded.Vibration)
     }
+    Section(tr("Performance")) {
+        SwitchRow(tr("Low RAM mode"), tr("Uses less memory; on by itself on phones with 2 GB of RAM or less"), settings.lowRamMode, Icons.Rounded.Memory)
+    }
 }
 
 private val ThemeColorOptions: List<Int> = listOf(DefaultThemeColor) + listOf(

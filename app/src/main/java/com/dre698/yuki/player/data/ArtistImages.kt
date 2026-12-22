@@ -33,10 +33,17 @@ object ArtistImages {
     private const val NONE_TTL_MS = 3L * 24 * 3600 * 1000
     private const val TARGET_PX = 512
 
-    private val memory = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+    private val memory = object : LruCache<String, Bitmap>(memoryLimit()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
     private val gate = Semaphore(3)
+
+    private fun memoryLimit() = (if (LowRam.on) 4 else 12) * 1024 * 1024
+
+    fun applyMemoryMode() {
+        memory.resize(memoryLimit())
+        memory.evictAll()
+    }
     private val failedThisSession: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile private var dir: File? = null
@@ -61,7 +68,7 @@ object ArtistImages {
             val d = dir(context)
             val file = File(d, "${hash(name)}.jpg")
             if (file.isFile) {
-                BitmapFactory.decodeFile(file.path)?.let {
+                BitmapFactory.decodeFile(file.path, decodeOptions())?.let {
                     memory.put(key, it)
                     return@withContext it
                 }
@@ -114,13 +121,20 @@ object ArtistImages {
         return null
     }
 
+    private fun decodeOptions(sample: Int = 1) = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        if (LowRam.on) inPreferredConfig = Bitmap.Config.RGB_565
+    }
+
+    fun trimMemory() = memory.evictAll()
+
     private fun decodeScaled(bytes: ByteArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= TARGET_PX) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions(sample))
     }
 
     private fun httpGet(url: String): String? {

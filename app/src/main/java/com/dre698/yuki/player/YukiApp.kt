@@ -10,6 +10,10 @@ import com.dre698.yuki.player.data.AiUsage
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.CrashLog
 import com.dre698.yuki.player.data.MediaRepository
+import com.dre698.yuki.player.data.LowRam
+import com.dre698.yuki.player.data.ArtistImages
+import com.dre698.yuki.player.lyrics.Romanizer
+import android.content.ComponentCallbacks2
 import com.dre698.yuki.player.data.RescanPhase
 import com.dre698.yuki.player.data.RescanProgress
 import com.dre698.yuki.player.data.PlayHistory
@@ -64,9 +68,11 @@ class YukiApp : Application() {
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        LowRam.init(this)
         CrashLog.install(this)
         AiUsage.install(this)
         settings = AppSettings(this)
+        LowRam.on = settings.lowRamMode.flow.value
         addons = com.dre698.yuki.player.stream.AddonStore(this)
         updater = com.dre698.yuki.player.update.Updater(this)
         val downloadStore = DownloadStore(this)
@@ -114,6 +120,19 @@ class YukiApp : Application() {
             }
         }
 
+        scope.launch {
+            settings.lowRamMode.flow.drop(1).collect {
+                LowRam.on = it
+                ArtCache.applyMemoryMode()
+                ArtistImages.applyMemoryMode()
+            }
+        }
+        scope.launch {
+            combine(settings.lowRamMode.flow, settings.fetchOnline.flow, settings.onlineRomanization.flow) { low, fetch, roman ->
+                low && fetch && roman
+            }.collect { Romanizer.skipDictionary = it }
+        }
+
         I18n.lang = settings.language.flow.value
         scope.launch { settings.language.flow.collect { I18n.lang = it } }
 
@@ -149,6 +168,16 @@ class YukiApp : Application() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Low-RAM phones let the covers go as soon as the app is off screen; others only once in the background list.
+        val limit = if (LowRam.on) ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN else ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (level >= limit) {
+            ArtCache.trimMemory()
+            ArtistImages.trimMemory()
+        }
+    }
+
     private val libraryLock = Mutex()
 
     /**
@@ -165,7 +194,7 @@ class YukiApp : Application() {
     suspend fun reloadLibrary() {
         val songs = repo.refresh()
         controller.setLibrary(songs + yt.remote.all())
-        scope.launch(Dispatchers.IO) { ArtCache.prefetch(this@YukiApp, songs) }
+        if (!LowRam.on) scope.launch(Dispatchers.IO) { ArtCache.prefetch(this@YukiApp, songs) }
         if (settings.autoScanLrc.flow.value) lyrics.scanLocal(songs)
     }
 

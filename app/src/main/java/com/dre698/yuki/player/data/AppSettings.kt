@@ -180,6 +180,9 @@ class AppSettings(context: Context) {
     /** Disk space for cached covers in MB; the least recently used are deleted past it. 0 means no limit. */
     val artCacheLimitMb = IntPref(prefs, "art_cache_limit_mb", 200)
 
+    /** Smaller caches and lighter effects; starts on by itself on low-RAM phones. */
+    val lowRamMode = BoolPref(prefs, "low_ram_mode", LowRam.detected)
+
     /** Pixel size of the cover in the player: 256, 512, 800 or 1600 (original, capped to keep memory safe). Lists always use small covers. */
     val artQuality = IntPref(prefs, "art_quality", 800)
 

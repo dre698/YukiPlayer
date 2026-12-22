@@ -26,6 +26,12 @@ object Romanizer {
         }.getOrNull()
     }
 
+    /**
+     * Leaves Japanese to the online step so the dictionary (tens of MB of heap) is never loaded. Set on
+     * low-RAM phones while online romanization is enabled.
+     */
+    @Volatile var skipDictionary = false
+
     fun apply(lines: List<LyricLine>): List<LyricLine> {
         val japaneseSong = isJapanese(lines)
         return lines.map { raw ->
@@ -158,6 +164,7 @@ object Romanizer {
     private fun romanize(text: String, japaneseSong: Boolean): String? {
         val s = scan(text)
         if (!s.hangul && !s.other && (s.kana || (s.han && japaneseSong))) {
+            if (skipDictionary) return null
             romanizeJapanese(text)?.let { return capitalize(it) }
         }
         val transliterator = when {

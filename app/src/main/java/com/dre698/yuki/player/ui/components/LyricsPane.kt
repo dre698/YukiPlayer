@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dre698.yuki.player.data.LowRam
 import com.dre698.yuki.player.lyrics.LyricLine
 import com.dre698.yuki.player.lyrics.LyricWord
 import com.dre698.yuki.player.lyrics.Lyrics
@@ -339,7 +340,7 @@ private fun LyricLineItem(
         label = "lineScale",
     )
     val blurRadius by animateDpAsState(
-        targetValue = if (blurInactive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !active) 1.25.dp * distance * blurStrength else 0.dp,
+        targetValue = if (blurInactive && !LowRam.on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !active) 1.25.dp * distance * blurStrength else 0.dp,
         animationSpec = tween(LYRIC_SETTLE_MS, easing = LyricEasing),
         label = "lineBlur",
     )

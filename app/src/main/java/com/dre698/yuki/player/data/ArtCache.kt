@@ -27,10 +27,20 @@ import java.util.concurrent.ConcurrentHashMap
  * hits the provider once per album instead of once per row and size.
  */
 object ArtCache {
-    private val memory = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 8).toInt().coerceIn(16 * 1024 * 1024, 96 * 1024 * 1024)
-    ) {
+    private val memory = object : LruCache<String, Bitmap>(memoryLimit()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    private fun memoryLimit(): Int = if (LowRam.on) {
+        (Runtime.getRuntime().maxMemory() / 16).toInt().coerceIn(6 * 1024 * 1024, 24 * 1024 * 1024)
+    } else {
+        (Runtime.getRuntime().maxMemory() / 8).toInt().coerceIn(16 * 1024 * 1024, 96 * 1024 * 1024)
+    }
+
+    /** Applies the limit of the current low-RAM mode and reloads covers in the matching format. */
+    fun applyMemoryMode() {
+        memory.resize(memoryLimit())
+        memory.evictAll()
     }
     private val misses: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val gate = Semaphore(4)
@@ -74,7 +84,7 @@ object ArtCache {
         px <= 384 -> 384
         px <= 512 -> 512
         px <= 1080 -> 800
-        else -> ORIGINAL_PX
+        else -> if (LowRam.on) 800 else ORIGINAL_PX
     }
 
     private fun artKey(song: Song) = when {
@@ -95,7 +105,7 @@ object ArtCache {
             memory.get(k)?.let { return@withContext it }
             val file = File(dir(context), "${artKey(song)}_$b.jpg")
             if (file.isFile) {
-                BitmapFactory.decodeFile(file.path)?.let {
+                BitmapFactory.decodeFile(file.path, decodeOptions())?.let {
                     // Marks the cover as recently used (at most once a day) so trimming keeps what is actually shown.
                     val now = System.currentTimeMillis()
                     if (now - file.lastModified() > 86_400_000L) file.setLastModified(now)
@@ -109,8 +119,10 @@ object ArtCache {
                 memory.get(k)?.let { return@withPermit it }
                 try {
                     val raw = if (song.artUrl != null) downloadArt(song.artUrl, b) else context.contentResolver.loadThumbnail(song.uri, Size(b, b), null)
-                    val bmp = if (raw.config == Bitmap.Config.HARDWARE) {
-                        raw.copy(Bitmap.Config.ARGB_8888, false).also { raw.recycle() }
+                    // Covers have no transparency, so RGB_565 halves their memory on small phones.
+                    val wanted = if (LowRam.on) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+                    val bmp = if (raw.config == Bitmap.Config.HARDWARE || (LowRam.on && raw.config != wanted)) {
+                        raw.copy(wanted, false).also { raw.recycle() }
                     } else raw
                     runCatching {
                         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -155,6 +167,14 @@ object ArtCache {
         }
     }
 
+    private fun decodeOptions(sample: Int = 1) = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        if (LowRam.on) inPreferredConfig = Bitmap.Config.RGB_565
+    }
+
+    /** Drops the covers held in memory; they come back from disk when shown again. */
+    fun trimMemory() = memory.evictAll()
+
     private fun downloadArt(url: String, target: Int): Bitmap {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
@@ -165,7 +185,7 @@ object ArtCache {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= target) sample *= 2
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions(sample))
                 ?: throw java.io.IOException("bad image")
         } finally {
             c.disconnect()

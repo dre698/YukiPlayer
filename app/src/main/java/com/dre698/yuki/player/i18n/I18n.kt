@@ -547,6 +547,7 @@ object I18n {
         "Mix" to "Mix",
         "Go to artist" to "Buka artis",
         "Couldn't find this artist" to "Artis tidak ditemukan",
+        "Couldn't find this album" to "Album tidak ditemukan",
         "Couldn't load this page." to "Gagal memuat halaman ini.",
         "Equalizer" to "Equalizer",
         "Shape the sound with a seven-band equalizer" to "Atur suara dengan equalizer tujuh band",

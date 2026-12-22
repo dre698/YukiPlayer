@@ -518,6 +518,10 @@ private fun MainContent() {
                     }
                 }
             },
+            onOpenYtAlbum = { id, title ->
+                tab = 1
+                openYt(YtRef(YtKind.ALBUM, id, title))
+            },
         )
     }
 
@@ -783,6 +787,21 @@ private fun MainContent() {
                             tab = 2
                             libTab = 2
                             detail = Detail.OfArtist(name)
+                        }
+                    },
+                    onOpenAlbum = { s ->
+                        setExpanded(false)
+                        if (s.videoId != null) {
+                            val id = s.albumBrowseId
+                            if (id == null) {
+                                Toast.makeText(context, tr("Couldn't find this album"), Toast.LENGTH_SHORT).show()
+                            } else {
+                                actions.onOpenYtAlbum(id, s.album)
+                            }
+                        } else if (s.albumId != 0L) {
+                            tab = 2
+                            libTab = 1
+                            detail = Detail.OfAlbum(s.albumId)
                         }
                     },
                     expansion = { expansion.value },

@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -50,6 +52,7 @@ internal fun ArtCarousel(
     corner: Dp,
     scale: Float,
     modifier: Modifier = Modifier,
+    onOpenAlbum: (Song) -> Unit = {},
 ) {
     val app = LocalContext.current.yuki
     val controller = app.controller
@@ -112,11 +115,14 @@ internal fun ArtCarousel(
         key = { queue.getOrNull(it)?.window ?: -1 },
     ) { page ->
         val shape = RoundedCornerShape(corner)
+        val pageSong = queue.getOrNull(page)?.song ?: song
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             SongArt(
-                queue.getOrNull(page)?.song ?: song,
+                pageSong,
                 Modifier
                     .aspectRatio(1f)
+                    .clip(shape)
+                    .clickable { onOpenAlbum(pageSong) }
                     .graphicsLayer {
                         val offset = (pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
                         val away = abs(offset)

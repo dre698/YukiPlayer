@@ -130,6 +130,8 @@ class LibraryActions(
     val onDownload: (Song) -> Unit = {},
     /** Opens the YouTube Music page of an artist, by name; used from the menu of YouTube songs. */
     val onOpenYtArtist: (String) -> Unit = {},
+    /** Opens the YouTube Music page of an album, by its browse id and title. */
+    val onOpenYtAlbum: (String, String) -> Unit = { _, _ -> },
     /** Opens the tag editor; only offered for songs stored on the phone. */
     val onEditTags: (Song) -> Unit = {},
     /** Opens the sheet of a song (its actions and details); [onRemove] adds "remove from playlist" to it. */

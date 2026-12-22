@@ -312,6 +312,7 @@ fun MiniPlayer(
 fun FullPlayer(
     onCollapse: () -> Unit,
     onOpenArtist: (String) -> Unit,
+    onOpenAlbum: (Song) -> Unit = {},
     queue: QueueSheetState,
     onSongInfo: (Song) -> Unit = {},
     onLyricsOpenChange: (Boolean) -> Unit = {},
@@ -598,7 +599,7 @@ fun FullPlayer(
                     val s = song
                     if (s != null) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hideArt() || lyricsP() > 0.001f) 0f else 1f }) {
-                            ArtCarousel(s, artCorner, artScale)
+                            ArtCarousel(s, artCorner, artScale, onOpenAlbum = onOpenAlbum)
                         }
                     }
                 }

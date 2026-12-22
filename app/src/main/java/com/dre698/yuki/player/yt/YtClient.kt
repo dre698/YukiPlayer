@@ -207,7 +207,7 @@ class YtClient(private val auth: YtAuth) {
             emptyList()
         }
         val songs = (if (full.isNotEmpty() && full.size >= rows.size) full else rows)
-            .mapIndexed { i, s -> s.inAlbum(names, title, thumb, year, i + 1) }
+            .mapIndexed { i, s -> s.inAlbum(names, title, browseId, thumb, year, i + 1) }
         if (songs.isEmpty()) throw java.io.IOException("Album has no tracks")
         YtAlbum(browseId, title, artists, info, thumb, songs)
     }
@@ -311,11 +311,12 @@ class YtClient(private val auth: YtAuth) {
             val sub = if (runs == null) emptyList() else List(runs.length()) { runs.getJSONObject(it) }
             val artists = sub.filter { it.browseId().startsWith("UC") }.map { it.optString("text") }
                 .ifEmpty { listOfNotNull(sub.firstOrNull()?.optString("text")?.takeIf { it.isNotBlank() }) }
-            val album = sub.firstOrNull { it.browseId().startsWith("MPRE") }?.optString("text").orEmpty()
+            val albumRun = sub.firstOrNull { it.browseId().startsWith("MPRE") }
+            val album = albumRun?.optString("text").orEmpty()
             val thumb = r.thumbnails().lastOrNull()?.let(::upscale)
             out += remoteSong(
                 videoId, title, artists.ifEmpty { listOf("Unknown artist") }, album.ifEmpty { "YouTube Music" },
-                parseDuration(r.runsText("lengthText")), thumb,
+                parseDuration(r.runsText("lengthText")), thumb, albumRun?.browseId()?.ifEmpty { null },
             )
         }
         return out
@@ -350,9 +351,9 @@ class YtClient(private val auth: YtAuth) {
     }
 
     /** A track of an album page: credit, album, cover and number come from the page when the row has none. */
-    private fun Song.inAlbum(artists: List<String>, album: String, thumb: String?, year: Int, no: Int): Song {
+    private fun Song.inAlbum(artists: List<String>, album: String, albumBrowseId: String, thumb: String?, year: Int, no: Int): Song {
         val own = this.artists.takeUnless { it.isEmpty() || it == listOf(UNKNOWN_ARTIST) } ?: artists
-        return copy(artists = own, artist = own.joinToString(", "), album = album, artUrl = artUrl ?: thumb, year = year, trackNo = no)
+        return copy(artists = own, artist = own.joinToString(", "), album = album, albumBrowseId = albumBrowseId, artUrl = artUrl ?: thumb, year = year, trackNo = no)
     }
 
     private fun parseSearch(root: JSONObject, withTop: Boolean): YtSearchPage {
@@ -410,11 +411,12 @@ class YtClient(private val auth: YtAuth) {
                     sub.map { it.optString("text").trim() }
                         .filter { it.isNotEmpty() && it !in TOP_LABELS && it != "•" && !DURATION.matches(it) }.take(1)
                 }
-            val album = sub.firstOrNull { it.browseId().startsWith("MPRE") }?.optString("text").orEmpty()
+            val albumRun = sub.firstOrNull { it.browseId().startsWith("MPRE") }
+            val album = albumRun?.optString("text").orEmpty()
             val duration = sub.asReversed().map { it.optString("text").trim() }.firstOrNull { DURATION.matches(it) }
                 ?.let(::parseDuration) ?: 0L
             return YtResult.Track(
-                remoteSong(videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) }, album.ifEmpty { "YouTube Music" }, duration, thumb),
+                remoteSong(videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) }, album.ifEmpty { "YouTube Music" }, duration, thumb, albumRun?.browseId()?.ifEmpty { null }),
             )
         }
         val be = titleNav?.optJSONObject("browseEndpoint") ?: tap?.optJSONObject("browseEndpoint") ?: return null
@@ -451,7 +453,8 @@ class YtClient(private val auth: YtAuth) {
                         ?: subRuns.firstOrNull()?.optString("text")?.takeIf { it.isNotBlank() && it != "Song" }?.let { listOf(it) }
                         ?: emptyList()
                 }
-            val album = subRuns.firstOrNull { it.browseId().startsWith("MPRE") }?.optString("text").orEmpty()
+            val albumRun = subRuns.firstOrNull { it.browseId().startsWith("MPRE") }
+            val album = albumRun?.optString("text").orEmpty()
             val fixedText = r.optJSONArray("fixedColumns")?.optJSONObject(0)
                 ?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")?.optJSONObject("text")
             // Playlist rows carry the length as simpleText, older layouts as runs.
@@ -469,6 +472,7 @@ class YtClient(private val auth: YtAuth) {
             out += remoteSong(
                 videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) },
                 album.ifEmpty { defaults?.album ?: "YouTube Music" }, duration, thumb,
+                albumRun?.browseId()?.ifEmpty { null },
             )
         }
     }

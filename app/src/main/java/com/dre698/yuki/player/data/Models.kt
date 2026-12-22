@@ -18,6 +18,8 @@ data class Song(
     /** Set for YouTube Music songs: cover URL and video id. */
     val artUrl: String? = null,
     val videoId: String? = null,
+    /** Browse id of the song's album on YouTube Music ("MPRE..."); set for YouTube Music songs when known. */
+    val albumBrowseId: String? = null,
     /** When the file was added to the device (epoch seconds); 0 for YouTube Music songs. */
     val addedAt: Long = 0L,
     /** Release year from the file tags; 0 when unknown. */

@@ -16,7 +16,7 @@ fun ytId(videoId: String): Long {
     return -(v + 1)
 }
 
-fun remoteSong(videoId: String, title: String, artists: List<String>, album: String, durationMs: Long, artUrl: String?) = Song(
+fun remoteSong(videoId: String, title: String, artists: List<String>, album: String, durationMs: Long, artUrl: String?, albumBrowseId: String? = null) = Song(
     id = ytId(videoId),
     title = title,
     artist = artists.joinToString(", "),
@@ -29,6 +29,7 @@ fun remoteSong(videoId: String, title: String, artists: List<String>, album: Str
     artists = artists,
     artUrl = artUrl,
     videoId = videoId,
+    albumBrowseId = albumBrowseId,
 )
 
 /** Remote songs seen so far, so queues, playlists and the restored last queue still resolve after a restart. */
@@ -50,6 +51,7 @@ class RemoteStore(context: Context) {
                 val s = remoteSong(
                     o.getString("v"), o.getString("t"), List(a.length()) { a.getString(it) },
                     o.optString("al"), o.optLong("d"), o.optString("u").ifEmpty { null },
+                    o.optString("ab").ifEmpty { null },
                 )
                 songs[s.id] = s
             }
@@ -76,6 +78,7 @@ class RemoteStore(context: Context) {
                 arr.put(
                     JSONObject().put("v", s.videoId).put("t", s.title).put("artists", JSONArray(s.artists))
                         .put("al", s.album).put("d", s.durationMs).put("u", s.artUrl ?: "")
+                        .put("ab", s.albumBrowseId ?: "")
                 )
             }
             file.writeText(arr.toString())

@@ -1,1 +1,22 @@
-# Minification is disabled for the personal build.
+# Keep names readable so the in-app crash log stays useful; shrinking and optimization still run.
+-dontobfuscate
+
+# NewPipeExtractor: Rhino runs YouTube's player JavaScript and relies on reflection.
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-dontwarn org.mozilla.javascript.**
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
+-dontwarn com.google.re2j.**
+
+# Kuromoji loads its dictionary with resource paths relative to its classes.
+-keep class com.atilika.kuromoji.** { *; }
+
+# TagLib: the native code looks up these classes by name.
+-keep class com.kyant.taglib.** { *; }
+
+# Glance creates widget action callbacks reflectively.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }

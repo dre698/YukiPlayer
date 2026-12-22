@@ -26,3 +26,7 @@
 
 # WorkManager creates input mergers reflectively; without this Glance widgets never update.
 -keep class * extends androidx.work.InputMerger { <init>(); }
+
+# Glance tells widgets apart by class name; R8 must not merge them, or one widget draws another's layout.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { <init>(); }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { <init>(); }

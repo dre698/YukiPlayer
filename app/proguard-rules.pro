@@ -20,3 +20,6 @@
 
 # Glance creates widget action callbacks reflectively.
 -keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
+# WorkManager (used by Glance widgets): Room creates WorkDatabase_Impl reflectively.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

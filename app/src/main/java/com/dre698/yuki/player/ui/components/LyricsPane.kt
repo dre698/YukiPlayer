@@ -171,10 +171,13 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 /** How much bigger a line starts before it zooms out into place. */
 private const val ENTER_ZOOM = 0.6f
 
-/** 0..1 for one line: each row starts a little after the one above it, and all are done when [p] is 1. */
+/**
+ * 0..1 for one line. Every row lands when [p] is 1, on the same curve as the title, artist and pill;
+ * lower rows just set off a little later. No extra easing here: [p] is already eased.
+ */
 private fun lineEnter(p: Float, order: Int): Float {
-    val t = ((p - order.coerceIn(0, 8) * 0.06f) / 0.5f).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
+    val start = order.coerceIn(0, 8) * 0.03f
+    return ((p - start) / (1f - start)).coerceIn(0f, 1f)
 }
 
 private fun originOf(align: TextAlign): Float = when (align) {

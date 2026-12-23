@@ -794,7 +794,14 @@ private fun MainContent() {
                         if (s.videoId != null) {
                             val id = s.albumBrowseId
                             if (id == null) {
-                                Toast.makeText(context, tr("Couldn't find this album"), Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val found = runCatching { app.yt.albumOf(s) }.getOrNull()
+                                    if (found == null) {
+                                        Toast.makeText(context, tr("Couldn't find this album"), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        actions.onOpenYtAlbum(found.first, found.second)
+                                    }
+                                }
                             } else {
                                 actions.onOpenYtAlbum(id, s.album)
                             }

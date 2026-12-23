@@ -81,6 +81,24 @@ class YtClient(private val auth: YtAuth) {
             .filter { it.videoId != videoId }
     }
 
+    /**
+     * The album (browse id to title) of a song that was listed without one. Its watch queue entry usually
+     * names it; if not, a song search for the same title and artist does. Null when it is on no album.
+     */
+    suspend fun albumOf(song: Song): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val videoId = song.videoId ?: return@withContext null
+        fun Song.found() = albumBrowseId?.let { it to album }
+        parsePanel(post("next", JSONObject().put("videoId", videoId).put("playlistId", "RDAMVM$videoId").put("isAudioOnly", true)))
+            .firstOrNull { it.videoId == videoId }?.found()
+            ?: search("${song.title} ${song.artist}", YtFilter.SONGS).rows
+                .filterIsInstance<YtResult.Track>().map { it.song }
+                .filter { hit ->
+                    hit.videoId == videoId || (hit.title.equals(song.title, ignoreCase = true) &&
+                        hit.artists.any { a -> song.artists.any { it.equals(a, ignoreCase = true) } })
+                }
+                .firstNotNullOfOrNull { it.found() }
+    }
+
     suspend fun playlistSongs(playlistId: String): YtTracks = withContext(Dispatchers.IO) {
         // Mixes have no browse page; their tracks only come from the watch queue.
         if (playlistId.startsWith("RD")) {

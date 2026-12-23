@@ -1133,6 +1133,7 @@ private fun LyricsBlock(
     val settings = app.settings
     val showTranslation by settings.showTranslation.flow.collectAsStateWithLifecycle()
     val showRomanization by settings.showRomanization.flow.collectAsStateWithLifecycle()
+    val showPreview by settings.lyricsPreview.flow.collectAsStateWithLifecycle()
     val blurLyrics by settings.blurLyrics.flow.collectAsStateWithLifecycle()
     val blurStrength by settings.blurStrength.flow.collectAsStateWithLifecycle()
     val alignPref by settings.lyricsAlign.flow.collectAsStateWithLifecycle()
@@ -1153,7 +1154,7 @@ private fun LyricsBlock(
         Box(
             Modifier.weight(1f).fillMaxWidth()
                 .morphSpot(ls.full, MorphPart.Preview)
-                .lyricsFromPreview(ls, progress, textScale * lyricsSize / 100f, sungLine),
+                .lyricsFromPreview(ls, progress, textScale * lyricsSize / 100f, sungLine, perLine = !showPreview),
             contentAlignment = Alignment.Center,
         ) {
             when (val state = ui) {
@@ -1172,8 +1173,9 @@ private fun LyricsBlock(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     align = align,
                     textScale = textScale * lyricsSize / 100f,
+                    enter = if (showPreview) null else progress,
                     inactiveAlpha = { smooth(((progress() - 0.2f) / 0.7f).coerceIn(0f, 1f)) },
-                    extrasAlpha = { smooth(((progress() - 0.4f) / 0.6f).coerceIn(0f, 1f)) },
+                    extrasAlpha = { if (showPreview) smooth(((progress() - 0.4f) / 0.6f).coerceIn(0f, 1f)) else 1f },
                     // With a preview line to start from, the two lines crossfade over the first stretch: they may wrap differently, and after a scroll the sung line is not where the preview expects it.
                     sungAlpha = { if (ls.mini[MorphPart.Preview] == null) 1f else smooth((progress() / LYRICS_CROSS).coerceIn(0f, 1f)) },
                 )

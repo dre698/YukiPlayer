@@ -129,20 +129,22 @@ fun LyricsPane(
     extrasAlpha: () -> Float = { 1f },
     /** Opacity of the sung line; the lyrics page crossfades it with the preview line, since the two may wrap differently. */
     sungAlpha: () -> Float = { 1f },
+    /** When set (0..1), each line zooms out into place one after another; it replaces the three alphas above. */
+    enter: (() -> Float)? = null,
 ) {
     when {
         lyrics.instrumental -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(tr("Instrumental"), color = color.copy(alpha = 0.7f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        !lyrics.synced -> PlainLyrics(lyrics, color, align, textScale, modifier)
-        else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, inactiveAlpha, extrasAlpha, sungAlpha, modifier)
+        !lyrics.synced -> PlainLyrics(lyrics, color, align, textScale, enter, modifier)
+        else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, inactiveAlpha, extrasAlpha, sungAlpha, enter, modifier)
     }
 }
 
 @Composable
-private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScale: Float, modifier: Modifier) {
+private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScale: Float, enter: (() -> Float)?, modifier: Modifier) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp, bottom = 220.dp)) {
-        itemsIndexed(lyrics.lines) { _, line ->
+        itemsIndexed(lyrics.lines) { i, line ->
             Text(
                 text = line.text.ifEmpty { " " },
                 color = color,
@@ -150,10 +152,32 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                 lineHeight = 28.sp * textScale,
                 textAlign = align,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().graphicsLayer {
+                    if (enter == null) return@graphicsLayer
+                    val t = lineEnter(enter(), i)
+                    alpha = t
+                    scaleX = 1f + ENTER_ZOOM * (1f - t)
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(originOf(align), 0.5f)
+                }.padding(vertical = 4.dp),
             )
         }
     }
+}
+
+/** How much bigger a line starts before it zooms out into place. */
+private const val ENTER_ZOOM = 0.35f
+
+/** 0..1 for one line: each row starts a little after the one above it, and all are done when [p] is 1. */
+private fun lineEnter(p: Float, order: Int): Float {
+    val t = ((p - order.coerceIn(0, 8) * 0.06f) / 0.5f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private fun originOf(align: TextAlign): Float = when (align) {
+    TextAlign.Center -> 0.5f
+    TextAlign.End, TextAlign.Right -> 1f
+    else -> 0f
 }
 
 /** True while something covers the lyrics (e.g. the options sheet): the frame loop then runs at ~20 fps. */
@@ -175,6 +199,7 @@ private fun SyncedLyrics(
     inactiveAlpha: () -> Float,
     extrasAlpha: () -> Float,
     sungAlpha: () -> Float,
+    enter: (() -> Float)?,
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -278,6 +303,9 @@ private fun SyncedLyrics(
                     inactiveAlpha = inactiveAlpha,
                     extrasAlpha = extrasAlpha,
                     sungAlpha = sungAlpha,
+                    enter = enter,
+                    // Top to bottom, starting a few rows above the sung line.
+                    enterOrder = i - focus + 3,
                     onClick = { if (line.time >= 0 && !line.isInterlude) onSeek(line.time) },
                 )
             }
@@ -307,6 +335,8 @@ private fun LyricLineItem(
     inactiveAlpha: () -> Float,
     extrasAlpha: () -> Float,
     sungAlpha: () -> Float,
+    enter: (() -> Float)?,
+    enterOrder: Int,
     onClick: () -> Unit,
 ) {
     val active = role == LineRole.Active
@@ -317,14 +347,19 @@ private fun LyricLineItem(
         align
     }
     if (line.isInterlude) {
-        InterludeDots(line.time, nextTime, active, frame, color, effectiveAlign)
+        Box(
+            Modifier.graphicsLayer {
+                if (enter == null) return@graphicsLayer
+                val t = lineEnter(enter(), enterOrder)
+                this.alpha = t
+                scaleX = 1f + ENTER_ZOOM * (1f - t)
+                scaleY = scaleX
+                transformOrigin = TransformOrigin(originOf(effectiveAlign), 0.5f)
+            },
+        ) { InterludeDots(line.time, nextTime, active, frame, color, effectiveAlign) }
         return
     }
-    val originX = when (effectiveAlign) {
-        TextAlign.Center -> 0.5f
-        TextAlign.End, TextAlign.Right -> 1f
-        else -> 0f
-    }
+    val originX = originOf(effectiveAlign)
     val alpha by animateFloatAsState(
         targetValue = when (role) {
             LineRole.Active -> 1f
@@ -353,9 +388,10 @@ private fun LyricLineItem(
             .fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .graphicsLayer {
-                this.alpha = alpha * (if (active) sungAlpha() else inactiveAlpha())
-                scaleX = scale
-                scaleY = scale
+                val t = enter?.let { lineEnter(it(), enterOrder) }
+                this.alpha = alpha * (t ?: if (active) sungAlpha() else inactiveAlpha())
+                scaleX = scale * (1f + ENTER_ZOOM * (1f - (t ?: 1f)))
+                scaleY = scaleX
                 transformOrigin = TransformOrigin(originX, 0.5f)
                 // The list has already taken this row part of the way; giving back what it has not
                 // earned yet is what makes it trail. Rows with no delay never read the clock.

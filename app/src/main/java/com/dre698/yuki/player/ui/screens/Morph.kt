@@ -364,10 +364,11 @@ internal fun Modifier.previewWithLyrics(spots: MorphSpots, progress: () -> Float
         translationY = ((to.top + anchorY) - from.center.y) * p
     }
 
-internal fun Modifier.lyricsFromPreview(spots: MorphSpots, progress: () -> Float, textScale: Float, line: Boolean): Modifier =
+internal fun Modifier.lyricsFromPreview(spots: MorphSpots, progress: () -> Float, textScale: Float, line: Boolean, perLine: Boolean = false): Modifier =
     graphicsLayer {
         val p = progress().coerceIn(0f, 1f)
-        if (p >= 1f) return@graphicsLayer
+        // Without a preview line the rows animate themselves, so the box stays put.
+        if (perLine || p >= 1f) return@graphicsLayer
         val from = spots.mini[MorphPart.Preview]
         val to = spots.full[MorphPart.Preview]
         val inv = 1f - p

@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -135,8 +134,10 @@ internal fun ArtCarousel(
                             onePeek && page < pager.currentPage -> 1f - away
                             else -> 1f - 0.4f * away
                         }
-                    }
-                    .shadow(elevation = 16.dp, shape = shape, clip = false),
+                        // Shadow on this same layer: as a child it is cut to a square whenever alpha < 1.
+                        shadowElevation = 16.dp.toPx()
+                        this.shape = shape
+                    },
                 shape,
                 px = artPx,
             )

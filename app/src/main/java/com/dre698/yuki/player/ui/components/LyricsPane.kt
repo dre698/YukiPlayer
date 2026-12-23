@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dre698.yuki.player.ui.screens.MORPH_EASING
 import com.dre698.yuki.player.data.LowRam
 import com.dre698.yuki.player.lyrics.LyricLine
 import com.dre698.yuki.player.lyrics.LyricWord
@@ -171,13 +172,31 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 /** How much bigger a line starts before it zooms out into place. */
 private const val ENTER_ZOOM = 0.6f
 
+/** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
+private const val ENTER_STEP = 0.1f
+private const val ENTER_FALL = 0.3f
+private const val ENTER_LAST = 7
+
 /**
- * 0..1 for one line. Every row lands when [p] is 1, on the same curve as the title, artist and pill;
- * lower rows just set off a little later. No extra easing here: [p] is already eased.
+ * 0..1 for one line: the rows fall one after another and the last one lands when [p] is 1, together with
+ * the title, artist and pill. [p] is eased, so it is turned back into time first; otherwise the rows bunch up.
  */
 private fun lineEnter(p: Float, order: Int): Float {
-    val start = order.coerceIn(0, 8) * 0.03f
-    return ((p - start) / (1f - start)).coerceIn(0f, 1f)
+    val time = when {
+        p <= 0f -> 0f
+        p >= 1f -> 1f
+        else -> {
+            var low = 0f
+            var high = 1f
+            repeat(12) {
+                val mid = (low + high) / 2f
+                if (MORPH_EASING.transform(mid) < p) low = mid else high = mid
+            }
+            (low + high) / 2f
+        }
+    }
+    val t = ((time - order.coerceIn(0, ENTER_LAST) * ENTER_STEP) / ENTER_FALL).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 private fun originOf(align: TextAlign): Float = when (align) {
@@ -327,7 +346,7 @@ private fun SyncedLyrics(
                     sungAlpha = sungAlpha,
                     enter = enter,
                     // Top to bottom, starting a few rows above the sung line.
-                    enterOrder = i - focus + 3,
+                    enterOrder = i - maxOf(focus - 2, 0),
                     onClick = { if (line.time >= 0 && !line.isInterlude) onSeek(line.time) },
                 )
             }

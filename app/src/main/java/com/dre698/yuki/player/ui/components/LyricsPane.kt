@@ -145,6 +145,7 @@ fun LyricsPane(
 private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScale: Float, enter: (() -> Float)?, modifier: Modifier) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp, bottom = 220.dp)) {
         itemsIndexed(lyrics.lines) { i, line ->
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             Text(
                 text = line.text.ifEmpty { " " },
                 color = color,
@@ -152,6 +153,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                 lineHeight = 28.sp * textScale,
                 textAlign = align,
                 fontWeight = FontWeight.SemiBold,
+                onTextLayout = { layout = it },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
                     if (enter == null) return@graphicsLayer
                     val t = lineEnter(enter(), i)
@@ -159,6 +161,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                     scaleX = 1f + ENTER_ZOOM * (1f - t)
                     scaleY = scaleX
                     transformOrigin = TransformOrigin(originOf(align), 0.5f)
+                    translationX = depthShift(layout, 0f, size.width, originOf(align), 1f, scaleX)
                 }.padding(vertical = 4.dp),
             )
         }
@@ -166,7 +169,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 }
 
 /** How much bigger a line starts before it zooms out into place. */
-private const val ENTER_ZOOM = 0.35f
+private const val ENTER_ZOOM = 0.6f
 
 /** 0..1 for one line: each row starts a little after the one above it, and all are done when [p] is 1. */
 private fun lineEnter(p: Float, order: Int): Float {
@@ -178,6 +181,22 @@ private fun originOf(align: TextAlign): Float = when (align) {
     TextAlign.Center -> 0.5f
     TextAlign.End, TextAlign.Right -> 1f
     else -> 0f
+}
+
+/**
+ * Sideways correction so a zooming line stays centred on its own text: it then reads as falling in
+ * from the front, not sliding in from a side. [pad] is the text's inset inside the layer.
+ */
+private fun depthShift(layout: TextLayoutResult?, pad: Float, width: Float, originX: Float, restScale: Float, zoom: Float): Float {
+    if (layout == null) return 0f
+    var left = Float.MAX_VALUE
+    var right = 0f
+    for (n in 0 until layout.lineCount) {
+        left = minOf(left, layout.getLineLeft(n))
+        right = maxOf(right, layout.getLineRight(n))
+    }
+    val center = pad + (left + right) / 2f
+    return (originX * width - center) * restScale * (zoom - 1f)
 }
 
 /** True while something covers the lyrics (e.g. the options sheet): the frame loop then runs at ~20 fps. */
@@ -354,7 +373,10 @@ private fun LyricLineItem(
                 this.alpha = t
                 scaleX = 1f + ENTER_ZOOM * (1f - t)
                 scaleY = scaleX
-                transformOrigin = TransformOrigin(originOf(effectiveAlign), 0.5f)
+                val x = originOf(effectiveAlign)
+                // The dots sit about 40dp in from their side.
+                val inset = 40.dp.toPx() / size.width
+                transformOrigin = TransformOrigin(x + (0.5f - x) * 2f * inset, 0.5f)
             },
         ) { InterludeDots(line.time, nextTime, active, frame, color, effectiveAlign) }
         return
@@ -390,8 +412,10 @@ private fun LyricLineItem(
             .graphicsLayer {
                 val t = enter?.let { lineEnter(it(), enterOrder) }
                 this.alpha = alpha * (t ?: if (active) sungAlpha() else inactiveAlpha())
-                scaleX = scale * (1f + ENTER_ZOOM * (1f - (t ?: 1f)))
+                val zoom = 1f + ENTER_ZOOM * (1f - (t ?: 1f))
+                scaleX = scale * zoom
                 scaleY = scaleX
+                translationX = depthShift(layout, 12.dp.toPx(), size.width, originX, scale, zoom)
                 transformOrigin = TransformOrigin(originX, 0.5f)
                 // The list has already taken this row part of the way; giving back what it has not
                 // earned yet is what makes it trail. Rows with no delay never read the clock.

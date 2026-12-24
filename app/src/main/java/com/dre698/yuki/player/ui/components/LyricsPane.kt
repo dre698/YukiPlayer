@@ -180,7 +180,7 @@ private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
 private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
 
 /**
- * 0..1 for one line: the rows fall one after another and the last one lands when [p] is 1, together with
+ * 0..1 for one line: the rows fall one after another by [order] and the last one lands when [p] is 1, together with
  * the title, artist and pill. [p] is eased, so it is turned back into time first; otherwise the rows bunch up.
  */
 private fun lineEnter(p: Float, order: Int): Float {
@@ -347,8 +347,8 @@ private fun SyncedLyrics(
                     extrasAlpha = extrasAlpha,
                     sungAlpha = sungAlpha,
                     enter = enter,
-                    // Top to bottom, starting a few rows above the sung line.
-                    enterOrder = i - maxOf(focus - 2, 0),
+                    // The sung line first, then outwards to the lines above and below it.
+                    enterOrder = abs(i - focus),
                     onClick = { if (line.time >= 0 && !line.isInterlude) onSeek(line.time) },
                 )
             }

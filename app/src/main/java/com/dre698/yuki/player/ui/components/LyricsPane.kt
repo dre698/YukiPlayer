@@ -1,5 +1,10 @@
 package com.dre698.yuki.player.ui.components
 
+import kotlin.math.sqrt
+import kotlin.math.sin
+import kotlin.math.exp
+import kotlin.math.cos
+import androidx.compose.animation.core.Easing
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
@@ -184,8 +189,18 @@ private val ENTER_BLUR = 8.dp
 private const val ENTER_FALL = 0.65f
 private const val ENTER_LAST = 7
 private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
-/** Goes about 10% past the end and comes back, so each line bounces as it lands. */
-private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.3f, 1.5f)
+/**
+ * A damped spring as a curve: it starts from rest, goes about 8% past the end and eases back.
+ * Divided by its own end value so that it lands exactly on 1.
+ */
+private val ENTER_EASING = Easing { t -> spring(t) / spring(1f) }
+
+private fun spring(t: Float): Float {
+    val damping = 0.62f
+    val frequency = 7.5f
+    val damped = frequency * sqrt(1f - damping * damping)
+    return 1f - exp(-damping * frequency * t) * (cos(damped * t) + damping * frequency / damped * sin(damped * t))
+}
 
 /**
  * 0..1 for one line: the rows fall one after another by [order] and the last one lands when [time],

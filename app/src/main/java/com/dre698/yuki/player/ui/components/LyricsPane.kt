@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
@@ -318,9 +320,13 @@ private fun SyncedLyrics(
         if (info != null && positioned) {
             val delta = info.offset.toFloat()
             if (abs(delta) > 1f) {
+                // Dots that just ended collapse during this glide and already cover that part of the way.
+                val collapsing = listState.layoutInfo.visibleItemsInfo
+                    .filter { it.index < target && it.index !in active && lyrics.lines[it.index].isInterlude }
+                    .sumOf { it.size }
                 run = ScrollRun(run.id + 1, delta, SCROLL_MS)
                 since.floatValue = 0f
-                listState.animateScrollBy(delta, tween(durationMillis = SCROLL_MS, easing = LyricEasing))
+                listState.animateScrollBy(delta - collapsing, tween(durationMillis = SCROLL_MS, easing = LyricEasing))
             }
         } else {
             listState.scrollToItem(target)
@@ -411,20 +417,29 @@ private fun LyricLineItem(
         align
     }
     if (line.isInterlude) {
-        Box(
-            Modifier.graphicsLayer {
-                if (enter == null) return@graphicsLayer
-                val t = lineEnter(enter(), enterOrder)
-                this.alpha = t.coerceAtMost(1f) * if (exiting()) enter() else 1f
-                enterBlur(t)
-                scaleX = 1f + ENTER_ZOOM * (1f - t)
-                scaleY = scaleX
-                val x = originOf(effectiveAlign)
-                // The dots sit about 40dp in from their side.
-                val inset = 40.dp.toPx() / size.width
-                transformOrigin = TransformOrigin(x + (0.5f - x) * 2f * inset, 0.5f)
-            },
-        ) { InterludeDots(line.time, nextTime, active, frame, color, effectiveAlign) }
+        // The row only takes space while the gap is playing; before and after it is gone.
+        Box(Modifier.fillMaxWidth()) {
+            AnimatedVisibility(
+                visible = active,
+                enter = expandVertically(tween(SCROLL_MS, easing = LyricEasing), expandFrom = Alignment.Top) + fadeIn(tween(LYRIC_SETTLE_MS)),
+                exit = shrinkVertically(tween(SCROLL_MS, easing = LyricEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(LYRIC_SETTLE_MS / 2)),
+            ) {
+                Box(
+                    Modifier.graphicsLayer {
+                        if (enter == null) return@graphicsLayer
+                        val t = lineEnter(enter(), enterOrder)
+                        this.alpha = t.coerceAtMost(1f) * if (exiting()) enter() else 1f
+                        enterBlur(t)
+                        scaleX = 1f + ENTER_ZOOM * (1f - t)
+                        scaleY = scaleX
+                        val x = originOf(effectiveAlign)
+                        // The dots sit about 40dp in from their side.
+                        val inset = 40.dp.toPx() / size.width
+                        transformOrigin = TransformOrigin(x + (0.5f - x) * 2f * inset, 0.5f)
+                    },
+                ) { InterludeDots(line.time, nextTime, frame, color, effectiveAlign) }
+            }
+        }
         return
     }
     val originX = originOf(effectiveAlign)
@@ -620,8 +635,7 @@ private fun LyricLineItem(
 private val AD_LIB_ROMAN = Regex("""^(.*?)\s*\(([^()]*)\)\s*$""")
 
 @Composable
-private fun InterludeDots(startMs: Long, endMs: Long, active: Boolean, frame: MutableLongState, color: Color, align: TextAlign) {
-    val alpha by animateFloatAsState(if (active) 1f else 0.35f, label = "dotsAlpha")
+private fun InterludeDots(startMs: Long, endMs: Long, frame: MutableLongState, color: Color, align: TextAlign) {
     Box(
         Modifier.fillMaxWidth(),
         contentAlignment = when (align) {
@@ -634,7 +648,6 @@ private fun InterludeDots(startMs: Long, endMs: Long, active: Boolean, frame: Mu
             Modifier
                 .padding(vertical = 14.dp, horizontal = 12.dp)
                 .size(72.dp, 20.dp)
-                .graphicsLayer { this.alpha = alpha }
         ) {
             val progress = if (endMs > startMs) ((frame.longValue - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f) else 0f
             val r = 6.dp.toPx()

@@ -173,9 +173,11 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 private const val ENTER_ZOOM = 0.6f
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
-private const val ENTER_STEP = 0.1f
-private const val ENTER_FALL = 0.3f
+private const val ENTER_FALL = 0.65f
 private const val ENTER_LAST = 7
+private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
+/** A soft start and a long settle, like the icons coming in after an unlock. */
+private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
 
 /**
  * 0..1 for one line: the rows fall one after another and the last one lands when [p] is 1, together with
@@ -196,7 +198,7 @@ private fun lineEnter(p: Float, order: Int): Float {
         }
     }
     val t = ((time - order.coerceIn(0, ENTER_LAST) * ENTER_STEP) / ENTER_FALL).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
+    return ENTER_EASING.transform(t)
 }
 
 private fun originOf(align: TextAlign): Float = when (align) {

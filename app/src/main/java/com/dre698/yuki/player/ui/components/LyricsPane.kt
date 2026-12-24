@@ -160,7 +160,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
                     if (enter == null) return@graphicsLayer
                     val t = lineEnter(enter(), i)
-                    alpha = t
+                    alpha = t.coerceAtMost(1f)
                     enterBlur(t)
                     scaleX = 1f + ENTER_ZOOM * (1f - t)
                     scaleY = scaleX
@@ -177,11 +177,11 @@ private const val ENTER_ZOOM = 0.5f
 private val ENTER_BLUR = 8.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
-private const val ENTER_FALL = 0.4f
+private const val ENTER_FALL = 0.45f
 private const val ENTER_LAST = 7
 private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
-/** A soft start and a long settle, like the icons coming in after an unlock. */
-private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
+/** Goes about 10% past the end and comes back, so each line bounces as it lands. */
+private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.3f, 1.5f)
 
 /**
  * 0..1 for one line: the rows fall one after another by [order] and the last one lands when [time],
@@ -395,7 +395,7 @@ private fun LyricLineItem(
             Modifier.graphicsLayer {
                 if (enter == null) return@graphicsLayer
                 val t = lineEnter(enter(), enterOrder)
-                this.alpha = t
+                this.alpha = t.coerceAtMost(1f)
                 enterBlur(t)
                 scaleX = 1f + ENTER_ZOOM * (1f - t)
                 scaleY = scaleX
@@ -437,7 +437,7 @@ private fun LyricLineItem(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .graphicsLayer {
                 val t = enter?.let { lineEnter(it(), enterOrder) }
-                this.alpha = alpha * (t ?: if (active) sungAlpha() else inactiveAlpha())
+                this.alpha = alpha * (t?.coerceAtMost(1f) ?: if (active) sungAlpha() else inactiveAlpha())
                 enterBlur(t ?: 1f)
                 val zoom = 1f + ENTER_ZOOM * (1f - (t ?: 1f))
                 scaleX = scale * zoom

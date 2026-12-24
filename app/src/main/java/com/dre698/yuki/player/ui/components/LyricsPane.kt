@@ -173,7 +173,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 }
 
 /** How much bigger a line starts before it zooms out into place. */
-private const val ENTER_ZOOM = 0.6f
+private const val ENTER_ZOOM = 1f
 private val ENTER_BLUR = 12.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */

@@ -1255,7 +1255,7 @@ private fun ArtistPickerSheet(artists: List<String>, onDismiss: () -> Unit, onPi
 }
 
 /** How long the lyric lines take to drop in. */
-private const val LYRICS_LINES_MS = 750
+private const val LYRICS_LINES_MS = MORPH_MS
 
 /** The part of the morph's time at which its eased progress is [p]. */
 private fun morphTime(p: Float): Float {

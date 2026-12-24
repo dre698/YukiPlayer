@@ -173,11 +173,11 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 }
 
 /** How much bigger a line starts before it zooms out into place. */
-private const val ENTER_ZOOM = 1f
-private val ENTER_BLUR = 12.dp
+private const val ENTER_ZOOM = 0.5f
+private val ENTER_BLUR = 8.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
-private const val ENTER_FALL = 0.65f
+private const val ENTER_FALL = 0.4f
 private const val ENTER_LAST = 7
 private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
 /** A soft start and a long settle, like the icons coming in after an unlock. */
@@ -348,8 +348,8 @@ private fun SyncedLyrics(
                     extrasAlpha = extrasAlpha,
                     sungAlpha = sungAlpha,
                     enter = enter,
-                    // The sung line first, then outwards to the lines above and below it.
-                    enterOrder = abs(i - focus),
+                    // The sung line first, then outwards one row at a time: below, above, below, above.
+                    enterOrder = if (i > focus) (i - focus) * 2 - 1 else (focus - i) * 2,
                     onClick = { if (line.time >= 0 && !line.isInterlude) onSeek(line.time) },
                 )
             }

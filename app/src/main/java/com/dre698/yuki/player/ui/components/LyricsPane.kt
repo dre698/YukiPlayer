@@ -177,7 +177,7 @@ private const val ENTER_ZOOM = 0.5f
 private val ENTER_BLUR = 8.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
-private const val ENTER_FALL = 0.45f
+private const val ENTER_FALL = 0.65f
 private const val ENTER_LAST = 7
 private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
 /** Goes about 10% past the end and comes back, so each line bounces as it lands. */

@@ -569,29 +569,44 @@ private fun AppearancePage() {
     }
     Section(tr("Colors")) {
         val albumInApp by settings.albumThemeApp.flow.collectAsStateWithLifecycle()
-        // The cover picks the colors then, so these two have nothing to choose.
+        val wallpaper by settings.dynamicColor.flow.collectAsStateWithLifecycle()
+        // Below Android 12 there are no wallpaper colors, whatever the saved switch says.
+        val wallpaperOn = wallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        // One color source at a time: the others hide while wallpaper or album colors are on.
+        // If both were saved as on, the album colors win, as they do in the theme.
         AnimatedVisibility(!albumInApp) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     SwitchRow(tr("Wallpaper colors"), tr("Take the accent color from your wallpaper"), settings.dynamicColor, Icons.Rounded.Wallpaper)
                 }
-                ThemeColorPicker(settings)
+                AnimatedVisibility(!wallpaperOn) {
+                    ThemeColorPicker(settings)
+                }
+                // Theme style also shapes the wallpaper colors, so it stays with them.
+                ThemeStylePicker(settings.themeStyle)
             }
         }
-        ThemeStylePicker(settings.themeStyle)
-        SwitchRow(tr("Album colors in app"), tr("Theme the whole app with colors from the cover"), settings.albumThemeApp, Icons.Rounded.Album)
-        SwitchRow(tr("Album colors in player"), tr("Tint the player with colors from the cover"), settings.albumTheme, Icons.Rounded.ColorLens)
-        val paletteKey by settings.albumPalette.flow.collectAsStateWithLifecycle()
-        Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            RowHeader(Icons.Rounded.Brush, tr("Color style"), tr("How strongly the cover colors show"))
-            Spacer(Modifier.padding(top = 8.dp))
-            ChoiceGroup(
-                listOf("tonal_spot" to "Tonal Spot", "vibrant" to "Vibrant", "expressive" to "Expressive", "fruit_salad" to "Fruit Salad"),
-                paletteKey,
-                perRow = 2,
-            ) { settings.albumPalette.set(it) }
+        AnimatedVisibility(albumInApp || !wallpaperOn) {
+            SwitchRow(tr("Album colors in app"), tr("Theme the whole app with colors from the cover"), settings.albumThemeApp, Icons.Rounded.Album)
         }
-        ColorAccuracyPicker(settings.colorAccuracy)
+        SwitchRow(tr("Album colors in player"), tr("Tint the player with colors from the cover"), settings.albumTheme, Icons.Rounded.ColorLens)
+        val albumInPlayer by settings.albumTheme.flow.collectAsStateWithLifecycle()
+        // These only change the cover colors, so they need one of the two album switches.
+        AnimatedVisibility(albumInApp || albumInPlayer) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val paletteKey by settings.albumPalette.flow.collectAsStateWithLifecycle()
+                Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    RowHeader(Icons.Rounded.Brush, tr("Color style"), tr("How strongly the cover colors show"))
+                    Spacer(Modifier.padding(top = 8.dp))
+                    ChoiceGroup(
+                        listOf("tonal_spot" to "Tonal Spot", "vibrant" to "Vibrant", "expressive" to "Expressive", "fruit_salad" to "Fruit Salad"),
+                        paletteKey,
+                        perRow = 2,
+                    ) { settings.albumPalette.set(it) }
+                }
+                ColorAccuracyPicker(settings.colorAccuracy)
+            }
+        }
     }
     Section(tr("Layout")) {
         SwitchRow(tr("Compact bars"), tr("A smaller navigation bar and mini player"), settings.compactBars, Icons.Rounded.ViewAgenda)

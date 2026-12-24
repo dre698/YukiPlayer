@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
 package com.dre698.yuki.player.ui.screens
 
@@ -11,8 +11,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.dre698.yuki.player.ui.components.FastScrollLazyColumn
 import com.dre698.yuki.player.ui.components.LocalBackBlocked
-import com.dre698.yuki.player.ui.components.predictiveShrink
-import com.dre698.yuki.player.ui.components.rememberBackProgress
+import com.dre698.yuki.player.ui.components.PredictiveSeekBack
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,99 +129,124 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
     var expanded by rememberSaveable { mutableStateOf<TopList?>(null) }
     // Kept here so that coming back from a full list returns to the same spot.
     val statsState = rememberLazyListState()
-    val back = rememberBackProgress(expanded != null && !LocalBackBlocked.current) { expanded = null }
+    // Seekable, so the back gesture drags the full list back into its card.
+    val morph = remember { SeekableTransitionState(expanded) }
+    LaunchedEffect(expanded) { morph.animateTo(expanded) }
+    PredictiveSeekBack(
+        state = morph,
+        enabled = expanded != null && !LocalBackBlocked.current,
+        from = expanded,
+        to = null,
+        onDragging = {},
+        onBack = { expanded = null },
+    )
+    // Keeps each page's collapsed title bar while the other one is shown.
+    val pages = rememberSaveableStateHolder()
 
     val today = remember(plays) { app.history.today() }
     val week = (today - 6..today).map { Triple(it, daily[it] ?: 0, dailyMs[it] ?: 0L) }
     fun playsIn(days: Int) = (today - days + 1..today).sumOf { daily[it] ?: 0 }
     fun timeIn(days: Int) = (today - days + 1..today).sumOf { dailyMs[it] ?: 0L }
 
-    val open = expanded
-    if (open != null) {
-        val list = when (open) {
-            TopList.SONGS -> allTopSongs
-            TopList.ARTISTS -> allTopArtists
-            TopList.ALBUMS -> allTopAlbums
-        }
-        Box(Modifier.predictiveShrink(back)) {
-            CollapsingPage(tr(open.title), { expanded = null }) {
-                FastScrollLazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
-                ) {
-                    itemsIndexed(list) { index, item ->
-                        val top = if (index == 0) 28.dp else 6.dp
-                        val end = if (index == list.lastIndex) 28.dp else 6.dp
-                        Surface(
-                            Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                            shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = end, bottomEnd = end),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+        rememberTransition(morph, label = "seeAll").AnimatedContent(
+            transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+        ) { open ->
+            val page = this
+            pages.SaveableStateProvider(open?.name ?: "stats") {
+                if (open != null) {
+                    val list = when (open) {
+                        TopList.SONGS -> allTopSongs
+                        TopList.ARTISTS -> allTopArtists
+                        TopList.ALBUMS -> allTopAlbums
+                    }
+                    // The same key as the card, so the card grows into this page.
+                    Box(
+                        Modifier
+                            .sharedBounds(rememberSharedContentState(open), page, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp)))
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    ) {
+                        CollapsingPage(tr(open.title), { expanded = null }) {
+                            FastScrollLazyColumn(
+                                Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                            ) {
+                                itemsIndexed(list) { index, item ->
+                                    val top = if (index == 0) 28.dp else 6.dp
+                                    val end = if (index == list.lastIndex) 28.dp else 6.dp
+                                    Surface(
+                                        Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = end, bottomEnd = end),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ) {
+                                        RankedRow(index, item, leading = { r ->
+                                            if (open == TopList.ARTISTS) ArtistAvatar(r.title, 48.dp)
+                                            else SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp))
+                                        }) {
+                                            if (open == TopList.SONGS) actions.onPlay(list.map { it.songs.first() }, index)
+                                            else actions.onPlay(item.songs.distinctBy { it.id }, 0)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    CollapsingPage(tr("Listening stats"), onBack) {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            state = statsState,
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            RankedRow(index, item, leading = { r ->
-                                if (open == TopList.ARTISTS) ArtistAvatar(r.title, 48.dp)
-                                else SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp))
-                            }) {
-                                if (open == TopList.SONGS) actions.onPlay(list.map { it.songs.first() }, index)
-                                else actions.onPlay(item.songs.distinctBy { it.id }, 0)
+                            item(key = "summary") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        StatTile("$totalPlays", tr("Plays"), Modifier.weight(1f))
+                                        StatTile(formatListened(totalMs), tr("Listening time"), Modifier.weight(1f))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        StatTile("${plays.size}", tr("Songs"), Modifier.weight(1f))
+                                        StatTile("$streak", tr("Day streak"), Modifier.weight(1f))
+                                        StatTile("$activeDays", tr("Active days"), Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            item(key = "periods") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for ((label, days) in listOf("Today" to 1, "7 days" to 7, "30 days" to 30)) {
+                                        StatTile(formatListened(timeIn(days)), tr(label), Modifier.weight(1f), detail = "${playsIn(days)} ${tr("plays")}")
+                                    }
+                                }
+                            }
+                            item(key = "chart") { WeekChart(week) }
+                            if (topSongs.isNotEmpty()) item(key = "songs") {
+                                RankedCard(Modifier.sharedBounds(rememberSharedContentState(TopList.SONGS), page, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp))), tr("Top songs"), topSongs, onSeeAll = if (allTopSongs.size > TOP_COUNT) ({ expanded = TopList.SONGS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
+                                    actions.onPlay(topSongs.map { it.songs.first() }, i)
+                                }
+                            }
+                            if (topArtists.isNotEmpty()) item(key = "artists") {
+                                RankedCard(Modifier.sharedBounds(rememberSharedContentState(TopList.ARTISTS), page, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp))), tr("Top artists"), topArtists, onSeeAll = if (allTopArtists.size > TOP_COUNT) ({ expanded = TopList.ARTISTS }) else null, leading = { r -> ArtistAvatar(r.title, 48.dp) }) { i ->
+                                    actions.onPlay(topArtists[i].songs.distinctBy { it.id }, 0)
+                                }
+                            }
+                            if (topAlbums.isNotEmpty()) item(key = "albums") {
+                                RankedCard(Modifier.sharedBounds(rememberSharedContentState(TopList.ALBUMS), page, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp))), tr("Top albums"), topAlbums, onSeeAll = if (allTopAlbums.size > TOP_COUNT) ({ expanded = TopList.ALBUMS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
+                                    actions.onPlay(topAlbums[i].songs.distinctBy { it.id }, 0)
+                                }
+                            }
+                            item(key = "note") {
+                                Text(
+                                    tr("Time counts while music plays; earlier plays are estimated from song length."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
                             }
                         }
                     }
                 }
-            }
-        }
-        return
-    }
-
-    CollapsingPage(tr("Listening stats"), onBack) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = statsState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(key = "summary") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatTile("$totalPlays", tr("Plays"), Modifier.weight(1f))
-                        StatTile(formatListened(totalMs), tr("Listening time"), Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatTile("${plays.size}", tr("Songs"), Modifier.weight(1f))
-                        StatTile("$streak", tr("Day streak"), Modifier.weight(1f))
-                        StatTile("$activeDays", tr("Active days"), Modifier.weight(1f))
-                    }
-                }
-            }
-            item(key = "periods") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, days) in listOf("Today" to 1, "7 days" to 7, "30 days" to 30)) {
-                        StatTile(formatListened(timeIn(days)), tr(label), Modifier.weight(1f), detail = "${playsIn(days)} ${tr("plays")}")
-                    }
-                }
-            }
-            item(key = "chart") { WeekChart(week) }
-            if (topSongs.isNotEmpty()) item(key = "songs") {
-                RankedCard(tr("Top songs"), topSongs, onSeeAll = if (allTopSongs.size > TOP_COUNT) ({ expanded = TopList.SONGS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
-                    actions.onPlay(topSongs.map { it.songs.first() }, i)
-                }
-            }
-            if (topArtists.isNotEmpty()) item(key = "artists") {
-                RankedCard(tr("Top artists"), topArtists, onSeeAll = if (allTopArtists.size > TOP_COUNT) ({ expanded = TopList.ARTISTS }) else null, leading = { r -> ArtistAvatar(r.title, 48.dp) }) { i ->
-                    actions.onPlay(topArtists[i].songs.distinctBy { it.id }, 0)
-                }
-            }
-            if (topAlbums.isNotEmpty()) item(key = "albums") {
-                RankedCard(tr("Top albums"), topAlbums, onSeeAll = if (allTopAlbums.size > TOP_COUNT) ({ expanded = TopList.ALBUMS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
-                    actions.onPlay(topAlbums[i].songs.distinctBy { it.id }, 0)
-                }
-            }
-            item(key = "note") {
-                Text(
-                    tr("Time counts while music plays; earlier plays are estimated from song length."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
             }
         }
     }
@@ -287,8 +321,8 @@ private fun WeekChart(week: List<Triple<Long, Int, Long>>) {
 }
 
 @Composable
-private fun RankedCard(title: String, items: List<Ranked>, onSeeAll: (() -> Unit)?, leading: @Composable (Ranked) -> Unit, onClick: (Int) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+private fun RankedCard(modifier: Modifier, title: String, items: List<Ranked>, onSeeAll: (() -> Unit)?, leading: @Composable (Ranked) -> Unit, onClick: (Int) -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

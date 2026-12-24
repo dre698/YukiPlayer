@@ -146,6 +146,7 @@ fun LyricsPane(
 
 @Composable
 private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScale: Float, enter: (() -> Float)?, modifier: Modifier) {
+    val exiting = LocalLyricsExiting.current
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp, bottom = 220.dp)) {
         itemsIndexed(lyrics.lines) { i, line ->
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -159,10 +160,11 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                 onTextLayout = { layout = it },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
                     if (enter == null) return@graphicsLayer
-                    val t = lineEnter(enter(), i)
+                    val out = exiting()
+                    val t = if (out) enter() else lineEnter(enter(), i)
                     alpha = t.coerceAtMost(1f)
                     enterBlur(t)
-                    scaleX = 1f + ENTER_ZOOM * (1f - t)
+                    scaleX = 1f + ENTER_ZOOM * (1f - if (out) 1f else t)
                     scaleY = scaleX
                     transformOrigin = TransformOrigin(originOf(align), 0.5f)
                     translationX = depthShift(layout, 0f, size.width, originOf(align), 1f, scaleX)
@@ -173,6 +175,9 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 }
 
 /** How much bigger a line starts before it zooms out into place. */
+/** True when the lines are not dropping in (closing, back gesture): they then only blur and fade, together. */
+val LocalLyricsExiting = compositionLocalOf<() -> Boolean> { { false } }
+
 private const val ENTER_ZOOM = 0.5f
 private val ENTER_BLUR = 8.dp
 
@@ -384,6 +389,7 @@ private fun LyricLineItem(
     onClick: () -> Unit,
 ) {
     val active = role == LineRole.Active
+    val exiting = LocalLyricsExiting.current
     // A duet's secondary voice is pushed to the opposite side; everything else keeps the base align.
     val effectiveAlign = if (primaryAgent != null && line.agent != null && line.agent != primaryAgent) {
         align.opposite()
@@ -394,10 +400,11 @@ private fun LyricLineItem(
         Box(
             Modifier.graphicsLayer {
                 if (enter == null) return@graphicsLayer
-                val t = lineEnter(enter(), enterOrder)
+                val out = exiting()
+                val t = if (out) enter() else lineEnter(enter(), enterOrder)
                 this.alpha = t.coerceAtMost(1f)
                 enterBlur(t)
-                scaleX = 1f + ENTER_ZOOM * (1f - t)
+                scaleX = 1f + ENTER_ZOOM * (1f - if (out) 1f else t)
                 scaleY = scaleX
                 val x = originOf(effectiveAlign)
                 // The dots sit about 40dp in from their side.
@@ -436,10 +443,11 @@ private fun LyricLineItem(
             .fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .graphicsLayer {
-                val t = enter?.let { lineEnter(it(), enterOrder) }
+                val out = exiting()
+                val t = enter?.let { if (out) it() else lineEnter(it(), enterOrder) }
                 this.alpha = alpha * (t?.coerceAtMost(1f) ?: if (active) sungAlpha() else inactiveAlpha())
                 enterBlur(t ?: 1f)
-                val zoom = 1f + ENTER_ZOOM * (1f - (t ?: 1f))
+                val zoom = 1f + ENTER_ZOOM * (1f - if (out) 1f else t ?: 1f)
                 scaleX = scale * zoom
                 scaleY = scaleX
                 translationX = depthShift(layout, 12.dp.toPx(), size.width, originX, scale, zoom)

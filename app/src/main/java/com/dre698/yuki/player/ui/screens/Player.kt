@@ -2,6 +2,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.ui.components.LocalLyricsExiting
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -394,6 +395,8 @@ fun FullPlayer(
     val linesTime: () -> Float = remember(lyricsPage) {
         { if (linesClock.isRunning && !draggingBack) linesClock.value else morphTime(lyricsP()) }
     }
+    // Anything but the opening drop: the lines leave with only blur and fade.
+    val linesExiting: () -> Boolean = remember { { !linesClock.isRunning || draggingBack } }
     SideEffect { lyricsMorph.source = lyricsP }
     DisposableEffect(lyricsMorph) { onDispose { lyricsMorph.source = { 0f } } }
     // The same pieces on both pages: where each sits on the player page (mini) and on the lyrics page (full).
@@ -521,7 +524,9 @@ fun FullPlayer(
                             .edgeFade({ topPx }, { bottomPx })
                             .padding(horizontal = 24.dp),
                     ) {
-                        LyricsBlock(s, playing, staticLyrics, lyricsScale, topPx, bottomPx, ls, lyricsP, linesTime, onChooseFile = { picker.launch(arrayOf("*/*")) })
+                        CompositionLocalProvider(LocalLyricsExiting provides linesExiting) {
+                            LyricsBlock(s, playing, staticLyrics, lyricsScale, topPx, bottomPx, ls, lyricsP, linesTime, onChooseFile = { picker.launch(arrayOf("*/*")) })
+                        }
                     }
                 }
                 Column(

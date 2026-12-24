@@ -160,11 +160,10 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                 onTextLayout = { layout = it },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
                     if (enter == null) return@graphicsLayer
-                    val out = exiting()
-                    val t = if (out) enter() else lineEnter(enter(), i)
-                    alpha = t.coerceAtMost(1f)
+                    val t = lineEnter(enter(), i)
+                    alpha = t.coerceAtMost(1f) * if (exiting()) enter() else 1f
                     enterBlur(t)
-                    scaleX = 1f + ENTER_ZOOM * (1f - if (out) 1f else t)
+                    scaleX = 1f + ENTER_ZOOM * (1f - t)
                     scaleY = scaleX
                     transformOrigin = TransformOrigin(originOf(align), 0.5f)
                     translationX = depthShift(layout, 0f, size.width, originOf(align), 1f, scaleX)
@@ -174,11 +173,11 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
     }
 }
 
-/** How much bigger a line starts before it zooms out into place. */
-/** True when the lines are not dropping in (closing, back gesture): they then only blur and fade, together. */
+/** True when the lines are not dropping in (closing, back gesture): they then also fade out together. */
 val LocalLyricsExiting = compositionLocalOf<() -> Boolean> { { false } }
 
-private const val ENTER_ZOOM = 0.5f
+/** How much bigger a line starts before it zooms out into place. */
+private const val ENTER_ZOOM = 1f
 private val ENTER_BLUR = 8.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
@@ -400,11 +399,10 @@ private fun LyricLineItem(
         Box(
             Modifier.graphicsLayer {
                 if (enter == null) return@graphicsLayer
-                val out = exiting()
-                val t = if (out) enter() else lineEnter(enter(), enterOrder)
-                this.alpha = t.coerceAtMost(1f)
+                val t = lineEnter(enter(), enterOrder)
+                this.alpha = t.coerceAtMost(1f) * if (exiting()) enter() else 1f
                 enterBlur(t)
-                scaleX = 1f + ENTER_ZOOM * (1f - if (out) 1f else t)
+                scaleX = 1f + ENTER_ZOOM * (1f - t)
                 scaleY = scaleX
                 val x = originOf(effectiveAlign)
                 // The dots sit about 40dp in from their side.
@@ -443,11 +441,11 @@ private fun LyricLineItem(
             .fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .graphicsLayer {
-                val out = exiting()
-                val t = enter?.let { if (out) it() else lineEnter(it(), enterOrder) }
-                this.alpha = alpha * (t?.coerceAtMost(1f) ?: if (active) sungAlpha() else inactiveAlpha())
+                val fade = if (enter != null && exiting()) enter() else 1f
+                val t = enter?.let { lineEnter(it(), enterOrder) }
+                this.alpha = alpha * fade * (t?.coerceAtMost(1f) ?: if (active) sungAlpha() else inactiveAlpha())
                 enterBlur(t ?: 1f)
-                val zoom = 1f + ENTER_ZOOM * (1f - if (out) 1f else t ?: 1f)
+                val zoom = 1f + ENTER_ZOOM * (1f - (t ?: 1f))
                 scaleX = scale * zoom
                 scaleY = scaleX
                 translationX = depthShift(layout, 12.dp.toPx(), size.width, originX, scale, zoom)

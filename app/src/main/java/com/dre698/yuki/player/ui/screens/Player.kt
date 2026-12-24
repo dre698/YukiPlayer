@@ -395,7 +395,7 @@ fun FullPlayer(
     val linesTime: () -> Float = remember(lyricsPage) {
         { if (linesClock.isRunning && !draggingBack) linesClock.value else morphTime(lyricsP()) }
     }
-    // Anything but the opening drop: the lines leave with only blur and fade.
+    // Anything but the opening drop: the lines also fade out together.
     val linesExiting: () -> Boolean = remember { { !linesClock.isRunning || draggingBack } }
     SideEffect { lyricsMorph.source = lyricsP }
     DisposableEffect(lyricsMorph) { onDispose { lyricsMorph.source = { 0f } } }

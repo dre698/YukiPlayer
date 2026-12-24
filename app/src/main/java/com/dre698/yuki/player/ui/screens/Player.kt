@@ -381,6 +381,19 @@ fun FullPlayer(
             }
         }
     }
+    // The lyric lines have their own, longer clock for the drop; the rest of the page stays on MORPH_MS.
+    val linesClock = remember { Animatable(if (showLyrics) 1f else 0f) }
+    LaunchedEffect(showLyrics) {
+        // Already fully open (restored screen): nothing to drop.
+        if (showLyrics && lyricsP() < 1f) {
+            linesClock.snapTo(0f)
+            linesClock.animateTo(1f, tween(LYRICS_LINES_MS, easing = LinearEasing))
+        }
+    }
+    // While closing and on the back gesture the lines follow the page instead, so they are gone when it is.
+    val linesTime: () -> Float = remember(lyricsPage) {
+        { if (linesClock.isRunning && !draggingBack) linesClock.value else morphTime(lyricsP()) }
+    }
     SideEffect { lyricsMorph.source = lyricsP }
     DisposableEffect(lyricsMorph) { onDispose { lyricsMorph.source = { 0f } } }
     // The same pieces on both pages: where each sits on the player page (mini) and on the lyrics page (full).
@@ -508,7 +521,7 @@ fun FullPlayer(
                             .edgeFade({ topPx }, { bottomPx })
                             .padding(horizontal = 24.dp),
                     ) {
-                        LyricsBlock(s, playing, staticLyrics, lyricsScale, topPx, bottomPx, ls, lyricsP, onChooseFile = { picker.launch(arrayOf("*/*")) })
+                        LyricsBlock(s, playing, staticLyrics, lyricsScale, topPx, bottomPx, ls, lyricsP, linesTime, onChooseFile = { picker.launch(arrayOf("*/*")) })
                     }
                 }
                 Column(
@@ -1122,6 +1135,7 @@ private fun LyricsBlock(
     bottomInsetPx: Int,
     ls: MorphSpots,
     progress: () -> Float,
+    linesTime: () -> Float,
     onChooseFile: () -> Unit,
 ) {
     val app = LocalContext.current.yuki
@@ -1173,7 +1187,7 @@ private fun LyricsBlock(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     align = align,
                     textScale = textScale * lyricsSize / 100f,
-                    enter = if (showPreview) null else progress,
+                    enter = if (showPreview) null else linesTime,
                     inactiveAlpha = { smooth(((progress() - 0.2f) / 0.7f).coerceIn(0f, 1f)) },
                     extrasAlpha = { if (showPreview) smooth(((progress() - 0.4f) / 0.6f).coerceIn(0f, 1f)) else 1f },
                     // With a preview line to start from, the two lines crossfade over the first stretch: they may wrap differently, and after a scroll the sung line is not where the preview expects it.
@@ -1238,4 +1252,20 @@ private fun ArtistPickerSheet(artists: List<String>, onDismiss: () -> Unit, onPi
             }
         }
     }
+}
+
+/** How long the lyric lines take to drop in. */
+private const val LYRICS_LINES_MS = 750
+
+/** The part of the morph's time at which its eased progress is [p]. */
+private fun morphTime(p: Float): Float {
+    if (p <= 0f) return 0f
+    if (p >= 1f) return 1f
+    var low = 0f
+    var high = 1f
+    repeat(12) {
+        val mid = (low + high) / 2f
+        if (MORPH_EASING.transform(mid) < p) low = mid else high = mid
+    }
+    return (low + high) / 2f
 }

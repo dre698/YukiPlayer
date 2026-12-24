@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -64,7 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dre698.yuki.player.ui.screens.MORPH_EASING
 import com.dre698.yuki.player.data.LowRam
 import com.dre698.yuki.player.lyrics.LyricLine
 import com.dre698.yuki.player.lyrics.LyricWord
@@ -159,6 +161,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
                     if (enter == null) return@graphicsLayer
                     val t = lineEnter(enter(), i)
                     alpha = t
+                    enterBlur(t)
                     scaleX = 1f + ENTER_ZOOM * (1f - t)
                     scaleY = scaleX
                     transformOrigin = TransformOrigin(originOf(align), 0.5f)
@@ -171,6 +174,7 @@ private fun PlainLyrics(lyrics: Lyrics, color: Color, align: TextAlign, textScal
 
 /** How much bigger a line starts before it zooms out into place. */
 private const val ENTER_ZOOM = 0.6f
+private val ENTER_BLUR = 12.dp
 
 /** Time between one row starting to fall and the next, and how long each fall takes, as parts of the whole opening. */
 private const val ENTER_FALL = 0.65f
@@ -180,25 +184,22 @@ private const val ENTER_STEP = (1f - ENTER_FALL) / ENTER_LAST
 private val ENTER_EASING = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
 
 /**
- * 0..1 for one line: the rows fall one after another by [order] and the last one lands when [p] is 1, together with
- * the title, artist and pill. [p] is eased, so it is turned back into time first; otherwise the rows bunch up.
+ * 0..1 for one line: the rows fall one after another by [order] and the last one lands when [time],
+ * the linear 0..1 clock of the drop, is 1.
  */
-private fun lineEnter(p: Float, order: Int): Float {
-    val time = when {
-        p <= 0f -> 0f
-        p >= 1f -> 1f
-        else -> {
-            var low = 0f
-            var high = 1f
-            repeat(12) {
-                val mid = (low + high) / 2f
-                if (MORPH_EASING.transform(mid) < p) low = mid else high = mid
-            }
-            (low + high) / 2f
-        }
-    }
+private fun lineEnter(time: Float, order: Int): Float {
     val t = ((time - order.coerceIn(0, ENTER_LAST) * ENTER_STEP) / ENTER_FALL).coerceIn(0f, 1f)
     return ENTER_EASING.transform(t)
+}
+
+/** Blurred while it is still on its way in (or out), sharp once it has landed. Android 12 and up. */
+private fun GraphicsLayerScope.enterBlur(t: Float) {
+    val radius = ENTER_BLUR.toPx() * (1f - t)
+    renderEffect = if (radius > 0.5f && !LowRam.on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        BlurEffect(radius, radius, TileMode.Decal)
+    } else {
+        null
+    }
 }
 
 private fun originOf(align: TextAlign): Float = when (align) {
@@ -395,6 +396,7 @@ private fun LyricLineItem(
                 if (enter == null) return@graphicsLayer
                 val t = lineEnter(enter(), enterOrder)
                 this.alpha = t
+                enterBlur(t)
                 scaleX = 1f + ENTER_ZOOM * (1f - t)
                 scaleY = scaleX
                 val x = originOf(effectiveAlign)
@@ -436,6 +438,7 @@ private fun LyricLineItem(
             .graphicsLayer {
                 val t = enter?.let { lineEnter(it(), enterOrder) }
                 this.alpha = alpha * (t ?: if (active) sungAlpha() else inactiveAlpha())
+                enterBlur(t ?: 1f)
                 val zoom = 1f + ENTER_ZOOM * (1f - (t ?: 1f))
                 scaleX = scale * zoom
                 scaleY = scaleX

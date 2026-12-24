@@ -568,10 +568,16 @@ private fun AppearancePage() {
         SwitchRow(tr("Pure black"), tr("Use black backgrounds in the dark theme"), settings.amoledBlack, Icons.Rounded.Contrast)
     }
     Section(tr("Colors")) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SwitchRow(tr("Wallpaper colors"), tr("Take the accent color from your wallpaper"), settings.dynamicColor, Icons.Rounded.Wallpaper)
+        val albumInApp by settings.albumThemeApp.flow.collectAsStateWithLifecycle()
+        // The cover picks the colors then, so these two have nothing to choose.
+        AnimatedVisibility(!albumInApp) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SwitchRow(tr("Wallpaper colors"), tr("Take the accent color from your wallpaper"), settings.dynamicColor, Icons.Rounded.Wallpaper)
+                }
+                ThemeColorPicker(settings)
+            }
         }
-        ThemeColorPicker(settings)
         ThemeStylePicker(settings.themeStyle)
         SwitchRow(tr("Album colors in app"), tr("Theme the whole app with colors from the cover"), settings.albumThemeApp, Icons.Rounded.Album)
         SwitchRow(tr("Album colors in player"), tr("Tint the player with colors from the cover"), settings.albumTheme, Icons.Rounded.ColorLens)

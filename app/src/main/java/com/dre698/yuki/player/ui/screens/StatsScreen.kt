@@ -2,6 +2,17 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.dre698.yuki.player.ui.components.FastScrollLazyColumn
+import com.dre698.yuki.player.ui.components.LocalBackBlocked
+import com.dre698.yuki.player.ui.components.predictiveShrink
+import com.dre698.yuki.player.ui.components.rememberBackProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +56,9 @@ import java.util.Locale
 
 private const val TOP_COUNT = 5
 
+/** The rankings that "See all" can open in full. */
+private enum class TopList(val title: String) { SONGS("Top songs"), ARTISTS("Top artists"), ALBUMS("Top albums") }
+
 private class Ranked(val title: String, val subtitle: String?, val plays: Int, val ms: Long, val songs: List<Song>)
 
 private class Acc(var plays: Int = 0, var ms: Long = 0L, val songs: MutableList<Song> = mutableListOf())
@@ -72,10 +86,10 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
     val totalMs = remember(plays, byId) { plays.sumOf { it.ms + (byId[it.id]?.durationMs ?: 0L) * it.base } }
     val activeDays = remember(plays) { app.history.activeDays() }
 
-    val topSongs = remember(known) {
-        known.sortedByDescending { it.third }.take(TOP_COUNT).map { (s, c, ms) -> Ranked(s.title, s.artist, c, ms, listOf(s)) }
+    val allTopSongs = remember(known) {
+        known.sortedByDescending { it.third }.map { (s, c, ms) -> Ranked(s.title, s.artist, c, ms, listOf(s)) }
     }
-    val topArtists = remember(known) {
+    val allTopArtists = remember(known) {
         val map = LinkedHashMap<String, Acc>()
         for ((s, c, ms) in known) {
             val name = s.artists.firstOrNull() ?: continue
@@ -84,9 +98,9 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
             a.ms += ms
             a.songs += s
         }
-        map.entries.sortedByDescending { it.value.ms }.take(TOP_COUNT).map { Ranked(it.key, null, it.value.plays, it.value.ms, it.value.songs) }
+        map.entries.sortedByDescending { it.value.ms }.map { Ranked(it.key, null, it.value.plays, it.value.ms, it.value.songs) }
     }
-    val topAlbums = remember(known) {
+    val allTopAlbums = remember(known) {
         val map = LinkedHashMap<String, Acc>()
         for ((s, c, ms) in known) {
             if (s.album.isBlank()) continue
@@ -95,18 +109,64 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
             a.ms += ms
             a.songs += s
         }
-        map.entries.sortedByDescending { it.value.ms }.take(TOP_COUNT)
+        map.entries.sortedByDescending { it.value.ms }
             .map { Ranked(it.key, it.value.songs.first().artist, it.value.plays, it.value.ms, it.value.songs) }
     }
+
+    val topSongs = allTopSongs.take(TOP_COUNT)
+    val topArtists = allTopArtists.take(TOP_COUNT)
+    val topAlbums = allTopAlbums.take(TOP_COUNT)
+
+    var expanded by rememberSaveable { mutableStateOf<TopList?>(null) }
+    // Kept here so that coming back from a full list returns to the same spot.
+    val statsState = rememberLazyListState()
+    val back = rememberBackProgress(expanded != null && !LocalBackBlocked.current) { expanded = null }
 
     val today = remember(plays) { app.history.today() }
     val week = (today - 6..today).map { Triple(it, daily[it] ?: 0, dailyMs[it] ?: 0L) }
     fun playsIn(days: Int) = (today - days + 1..today).sumOf { daily[it] ?: 0 }
     fun timeIn(days: Int) = (today - days + 1..today).sumOf { dailyMs[it] ?: 0L }
 
+    val open = expanded
+    if (open != null) {
+        val list = when (open) {
+            TopList.SONGS -> allTopSongs
+            TopList.ARTISTS -> allTopArtists
+            TopList.ALBUMS -> allTopAlbums
+        }
+        Box(Modifier.predictiveShrink(back)) {
+            CollapsingPage(tr(open.title), { expanded = null }) {
+                FastScrollLazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                ) {
+                    itemsIndexed(list) { index, item ->
+                        val top = if (index == 0) 28.dp else 6.dp
+                        val end = if (index == list.lastIndex) 28.dp else 6.dp
+                        Surface(
+                            Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                            shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = end, bottomEnd = end),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            RankedRow(index, item, leading = { r ->
+                                if (open == TopList.ARTISTS) ArtistAvatar(r.title, 48.dp)
+                                else SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp))
+                            }) {
+                                if (open == TopList.SONGS) actions.onPlay(list.map { it.songs.first() }, index)
+                                else actions.onPlay(item.songs.distinctBy { it.id }, 0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     CollapsingPage(tr("Listening stats"), onBack) {
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = statsState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -132,17 +192,17 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
             }
             item(key = "chart") { WeekChart(week) }
             if (topSongs.isNotEmpty()) item(key = "songs") {
-                RankedCard(tr("Top songs"), topSongs, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
+                RankedCard(tr("Top songs"), topSongs, onSeeAll = if (allTopSongs.size > TOP_COUNT) ({ expanded = TopList.SONGS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
                     actions.onPlay(topSongs.map { it.songs.first() }, i)
                 }
             }
             if (topArtists.isNotEmpty()) item(key = "artists") {
-                RankedCard(tr("Top artists"), topArtists, leading = { r -> ArtistAvatar(r.title, 48.dp) }) { i ->
+                RankedCard(tr("Top artists"), topArtists, onSeeAll = if (allTopArtists.size > TOP_COUNT) ({ expanded = TopList.ARTISTS }) else null, leading = { r -> ArtistAvatar(r.title, 48.dp) }) { i ->
                     actions.onPlay(topArtists[i].songs.distinctBy { it.id }, 0)
                 }
             }
             if (topAlbums.isNotEmpty()) item(key = "albums") {
-                RankedCard(tr("Top albums"), topAlbums, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
+                RankedCard(tr("Top albums"), topAlbums, onSeeAll = if (allTopAlbums.size > TOP_COUNT) ({ expanded = TopList.ALBUMS }) else null, leading = { r -> SongArt(r.songs.first(), Modifier.size(48.dp), RoundedCornerShape(12.dp)) }) { i ->
                     actions.onPlay(topAlbums[i].songs.distinctBy { it.id }, 0)
                 }
             }
@@ -227,34 +287,36 @@ private fun WeekChart(week: List<Triple<Long, Int, Long>>) {
 }
 
 @Composable
-private fun RankedCard(title: String, items: List<Ranked>, leading: @Composable (Ranked) -> Unit, onClick: (Int) -> Unit) {
+private fun RankedCard(title: String, items: List<Ranked>, onSeeAll: (() -> Unit)?, leading: @Composable (Ranked) -> Unit, onClick: (Int) -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(vertical = 16.dp)) {
-            Text(
-                title,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            items.forEachIndexed { index, item ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onClick(index) }.padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${index + 1}", modifier = Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    leading(item)
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        item.subtitle?.let {
-                            Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(formatListened(item.ms), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                        Text("${item.plays} ${tr("plays")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (onSeeAll != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onSeeAll) { Text(tr("See all")) }
             }
+            items.forEachIndexed { index, item -> RankedRow(index, item, leading) { onClick(index) } }
+        }
+    }
+}
+
+@Composable
+private fun RankedRow(index: Int, item: Ranked, leading: @Composable (Ranked) -> Unit, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Wide enough for three digits in the full lists.
+        Text("${index + 1}", modifier = Modifier.width(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, maxLines = 1)
+        leading(item)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            item.subtitle?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(formatListened(item.ms), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text("${item.plays} ${tr("plays")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

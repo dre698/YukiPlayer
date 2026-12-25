@@ -6,7 +6,7 @@ import androidx.compose.runtime.withFrameNanos
 import com.dre698.yuki.player.ui.screens.AiPlaylistLab
 import com.dre698.yuki.player.ui.screens.LyricsMorph
 import com.dre698.yuki.player.ui.screens.MORPH_EASING
-import com.dre698.yuki.player.ui.screens.MORPH_MS
+import com.dre698.yuki.player.ui.screens.morphMs
 import com.dre698.yuki.player.ui.screens.HANDOFF_EPS
 import com.dre698.yuki.player.ui.screens.smooth
 import com.dre698.yuki.player.ui.screens.MorphSpots
@@ -347,13 +347,14 @@ private fun MainContent() {
                 withFrameNanos { }
             }
             val end = if (target) 1f else 0f
+            val speed = app.settings.playerMorphSpeed.flow.value
             if (gesture || target) {
                 // Opening is a spring: quick off the mark, a touch under critical damping and softer stiffness so it settles instead of stopping rigidly. (The slow-start tween made opening feel sluggish.)
-                expansion.animateTo(end, spring(dampingRatio = 0.88f, stiffness = 300f), initialVelocity = velocity)
+                expansion.animateTo(end, spring(dampingRatio = 0.88f, stiffness = 300f * (speed / 100f) * (speed / 100f)), initialVelocity = velocity)
             } else {
                 // A shorter way (picked up half way) takes proportionally less time.
                 val left = kotlin.math.abs(end - expansion.value).coerceIn(0.4f, 1f)
-                expansion.animateTo(end, tween((MORPH_MS * left).toInt(), easing = MORPH_EASING))
+                expansion.animateTo(end, tween((morphMs(speed) * left).toInt(), easing = MORPH_EASING))
             }
             if (!target) warm = false
         }

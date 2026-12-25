@@ -108,6 +108,7 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -223,6 +224,8 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Fullscreen, "Bar style", "A floating capsule or a bar across the whole screen width"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Bar corner radius", "Match the nav bar and mini player to your screen corners"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.RoundedCorner, "Smooth corners", "Squircle corners on the nav bar and the player"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Speed, "Player animation speed", "How fast the player opens and closes"),
+    Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Speed, "Lyrics animation speed", "How fast the lyrics open and close"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.UnfoldMore, "Show scrollbar", "The draggable scroll handle on long lists"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.SwapHoriz, "Scrolling title", "Long titles scroll instead of being cut off"),
     Hit(SettingsCategory.APPEARANCE, Icons.Rounded.Wallpaper, "Wallpaper colors", "Take the accent color from your wallpaper"),
@@ -615,6 +618,8 @@ private fun AppearancePage() {
         NavBarStylePicker(settings.navFullWidth)
         NavBarCornerPicker(settings.navBarCorner, settings.compactBars)
         SwitchRow(tr("Smooth corners"), tr("Squircle corners on the nav bar and the player"), settings.smoothCorners, Icons.Rounded.RoundedCorner)
+        MorphSpeedPicker(tr("Player animation speed"), tr("How fast the player opens and closes"), settings.playerMorphSpeed)
+        MorphSpeedPicker(tr("Lyrics animation speed"), tr("How fast the lyrics open and close"), settings.lyricsMorphSpeed)
         SwitchRow(tr("Show scrollbar"), tr("The draggable scroll handle on long lists"), settings.showScrollbar, Icons.Rounded.UnfoldMore)
     }
     Section(tr("Startup")) {
@@ -1878,6 +1883,29 @@ private fun NavBarCornerPicker(pref: IntPref, compactPref: BoolPref) {
         )
         if (stored >= 0) {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = { pref.set(-1) }) { Text(tr("Reset")) }
+        }
+    }
+}
+
+/** A slider for how fast one morph runs, in steps of 0.25x. */
+@Composable
+private fun MorphSpeedPicker(title: String, subtitle: String, pref: IntPref) {
+    val value by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                RowHeader(Icons.Rounded.Speed, title, subtitle)
+            }
+            ValueChip("${value / 100f}x")
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { v -> (v / 25f).roundToInt().times(25).let { if (it != value) pref.set(it) } },
+            valueRange = 50f..200f,
+            steps = 5,
+        )
+        if (value != 100) {
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = { pref.set(100) }) { Text(tr("Reset")) }
         }
     }
 }

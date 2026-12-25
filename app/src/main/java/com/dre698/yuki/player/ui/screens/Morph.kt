@@ -30,6 +30,9 @@ import kotlin.math.roundToInt
  * exactly on 1. Change these two to retime all the morphs at once.
  */
 internal const val MORPH_MS = 600
+
+/** [MORPH_MS] at the chosen animation speed, in percent. */
+internal fun morphMs(speed: Int): Int = MORPH_MS * 100 / speed.coerceIn(50, 200)
 internal val MORPH_EASING = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
 
 /**

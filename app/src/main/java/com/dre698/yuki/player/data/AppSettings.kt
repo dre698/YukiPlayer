@@ -105,11 +105,8 @@ class AppSettings(context: Context) {
     /** Corner radius in dp of the nav bar and the mini player; below 0 means the default for the bar size. */
     val navBarCorner = IntPref(prefs, "nav_bar_corner", -1)
 
-    /** Speed of the mini/full player morph, in percent; 100 is the normal speed. */
-    val playerMorphSpeed = IntPref(prefs, "morph_speed", 100)
-
-    /** The same for opening and closing the lyrics page. */
-    val lyricsMorphSpeed = IntPref(prefs, "lyrics_morph_speed", 100)
+    /** Speed of every animation in the app, in percent; 100 is the normal speed. */
+    val animationSpeed = IntPref(prefs, "animation_speed", 100)
 
     /** Squircle corners (continuous curvature) on the nav bar and the player instead of plain circular arcs. */
     val smoothCorners = BoolPref(prefs, "smooth_corners", false)

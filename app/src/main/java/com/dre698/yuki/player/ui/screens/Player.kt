@@ -367,7 +367,7 @@ fun FullPlayer(
     var draggingBack by remember { mutableStateOf(false) }
     LaunchedEffect(showLyrics) {
         // A tween instead of a spring: a spring is at its fastest right at the start, which made the pieces snap off; this one eases in, glides, and lands exactly on 1.
-        lyricsPage.animateTo(showLyrics, tween(morphMs(settings.lyricsMorphSpeed.flow.value), easing = MORPH_EASING))
+        lyricsPage.animateTo(showLyrics, tween(MORPH_MS, easing = MORPH_EASING))
         draggingBack = false
     }
     // How far the lyrics page is open, 0..1: it follows the opening and closing spring and the back gesture alike.
@@ -382,13 +382,13 @@ fun FullPlayer(
             }
         }
     }
-    // The lyric lines have their own, longer clock for the drop; the rest of the page shares its length.
+    // The lyric lines have their own, longer clock for the drop; the rest of the page stays on MORPH_MS.
     val linesClock = remember { Animatable(if (showLyrics) 1f else 0f) }
     LaunchedEffect(showLyrics) {
         // Already fully open (restored screen): nothing to drop.
         if (showLyrics && lyricsP() < 1f) {
             linesClock.snapTo(0f)
-            linesClock.animateTo(1f, tween(morphMs(settings.lyricsMorphSpeed.flow.value), easing = LinearEasing))
+            linesClock.animateTo(1f, tween(LYRICS_LINES_MS, easing = LinearEasing))
         }
     }
     // While closing and on the back gesture the lines follow the page instead, so they are gone when it is.
@@ -1258,6 +1258,9 @@ private fun ArtistPickerSheet(artists: List<String>, onDismiss: () -> Unit, onPi
         }
     }
 }
+
+/** How long the lyric lines take to drop in. */
+private const val LYRICS_LINES_MS = MORPH_MS
 
 /** The part of the morph's time at which its eased progress is [p]. */
 private fun morphTime(p: Float): Float {

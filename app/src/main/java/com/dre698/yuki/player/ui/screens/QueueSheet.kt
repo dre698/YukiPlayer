@@ -699,6 +699,11 @@ private fun PlayingBars(color: Color, playing: Boolean, modifier: Modifier = Mod
     LaunchedEffect(playing) {
         if (!playing) return@LaunchedEffect
         while (isActive) {
+            // With animations off each pass ends within a frame, so wait instead of redrawing nonstop.
+            if (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor == 0f) {
+                kotlinx.coroutines.delay(500)
+                continue
+            }
             val from = phase.value % full
             phase.snapTo(from)
             phase.animateTo(from + full, tween(3600, easing = LinearEasing))

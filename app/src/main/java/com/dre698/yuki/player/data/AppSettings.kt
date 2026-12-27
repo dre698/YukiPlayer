@@ -63,6 +63,14 @@ const val DefaultThemeColor = 0xFF1E3A8A.toInt()
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("yuki_settings", Context.MODE_PRIVATE)
 
+    /** Kept in its own file so Android backup can leave it out; moves a key saved by older versions. */
+    private val secrets = context.getSharedPreferences("yuki_secrets", Context.MODE_PRIVATE).also { target ->
+        val old = prefs.getString(SECRET_KEY, null) ?: return@also
+        if (target.contains(SECRET_KEY) || target.edit().putString(SECRET_KEY, old).commit()) {
+            prefs.edit().remove(SECRET_KEY).apply()
+        }
+    }
+
     /** App language ("en" or "id"); also the target language of translated lyrics. */
     val language = StringPref(
         prefs, "language",
@@ -72,7 +80,7 @@ class AppSettings(context: Context) {
     /** Lyrics are translated by Google Translate unless this is on and an API key is set. */
     val useAiTranslation = BoolPref(prefs, "use_ai_translation", false)
     val aiProvider = StringPref(prefs, "ai_provider", "gemini")
-    val aiApiKey = StringPref(prefs, "ai_api_key", "")
+    val aiApiKey = StringPref(secrets, SECRET_KEY, "")
     val aiModel = StringPref(prefs, "ai_model", "")
     val aiBaseUrl = StringPref(prefs, "ai_base_url", "https://api.openai.com/v1")
     /** How the AI translates: "natural", "literal", "poetic", "casual" or "custom" (then [aiCustomStyle] is the instruction). */
@@ -275,7 +283,7 @@ class AppSettings(context: Context) {
     }.getOrDefault(false)
 
     /** Clears every setting, the AI key included. The app has to restart afterwards. */
-    fun reset(): Boolean = prefs.edit().clear().commit()
+    fun reset(): Boolean = secrets.edit().clear().commit() && prefs.edit().clear().commit()
 
     private companion object {
         const val SECRET_KEY = "ai_api_key"

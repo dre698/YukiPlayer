@@ -32,8 +32,15 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val first = build(emptyList())
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        else startForeground(ID, first)
+        // Refused once the daily limit is used up.
+        val started = runCatching {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else startForeground(ID, first)
+        }.isSuccess
+        if (!started) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (job == null) {
             val app = applicationContext.yuki
             job = app.scope.launch {
@@ -48,6 +55,14 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Android 15 limits dataSync services to 6 hours a day; not stopping here crashes the app. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        job?.cancel()
+        job = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

@@ -47,13 +47,14 @@ object M3u {
         return Result(ids.toList(), remote, missing)
     }
 
-    private fun videoIdOf(line: String): String? {
+    fun videoIdOf(line: String): String? {
         if (!line.startsWith("http://") && !line.startsWith("https://")) return null
         val uri = Uri.parse(line)
         val host = uri.host.orEmpty()
         val id = when {
             host == "youtu.be" -> uri.lastPathSegment
-            host == "youtube.com" || host.endsWith(".youtube.com") -> uri.getQueryParameter("v")
+            host == "youtube.com" || host.endsWith(".youtube.com") ->
+                if (uri.pathSegments.firstOrNull() == "shorts") uri.lastPathSegment else uri.getQueryParameter("v")
             else -> null
         }
         return id?.takeIf { it.isNotBlank() }

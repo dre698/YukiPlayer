@@ -76,9 +76,9 @@ class YtClient(private val auth: YtAuth) {
     }
 
     /** Songs that follow [videoId] in its YouTube Music radio, without [videoId] itself. */
-    suspend fun radio(videoId: String): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun radio(videoId: String, withSeed: Boolean = false): List<Song> = withContext(Dispatchers.IO) {
         parsePanel(post("next", JSONObject().put("videoId", videoId).put("playlistId", "RDAMVM$videoId").put("isAudioOnly", true)))
-            .filter { it.videoId != videoId }
+            .filter { withSeed || it.videoId != videoId }
     }
 
     /**

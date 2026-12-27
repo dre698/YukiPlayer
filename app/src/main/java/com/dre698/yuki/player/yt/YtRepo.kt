@@ -44,7 +44,7 @@ class YtRepo(context: Context, private val controller: PlayerController) {
         feeds[params.orEmpty()] = feed
     }
 
-    suspend fun radio(videoId: String): List<Song> = register(client.radio(videoId))
+    suspend fun radio(videoId: String, withSeed: Boolean = false): List<Song> = register(client.radio(videoId, withSeed))
 
     suspend fun albumOf(song: Song): Pair<String, String>? = client.albumOf(song)
 

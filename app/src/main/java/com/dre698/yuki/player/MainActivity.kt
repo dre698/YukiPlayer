@@ -33,8 +33,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
-        val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW } ?: return
-        lifecycleScope.launch { playExternal(applicationContext, uri) }
+        val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW }
+        // A shared text or a tapped web link; anything else is a file.
+        val link = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)
+        else uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString()
+        when {
+            link != null -> lifecycleScope.launch { playLink(applicationContext, link) }
+            uri != null -> lifecycleScope.launch { playExternal(applicationContext, uri) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

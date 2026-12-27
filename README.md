@@ -43,6 +43,8 @@
 - **7-band equalizer** built as a Media3 audio processor.
 - **Downloads** from streaming sources.
 - **Media notification**, home screen widget (Glance) and Android Auto browse tree.
+- **Open from other apps**: play audio files from a file manager or chat, and YouTube / YouTube Music song, playlist and album links through Share (tapping a link needs it enabled under *Open by default*).
+- **App shortcuts**: long-press the icon to shuffle the local library or open favorites.
 
 #### 🎤 Lyrics
 - **Word-synced and line-synced** lyrics (TTML, LRC, JSON).
@@ -51,6 +53,7 @@
 - **Romanization** for Japanese (Kuromoji), Korean, Cyrillic, Greek, Thai, Devanagari and Chinese.
 - **Translation** to the app language with Google Translate, or optional AI translation (Gemini / OpenAI-compatible, bring your own API key).
 - **Translation style presets** (natural, literal, poetic, casual or custom) and a **safe token mode** that sends a compact prompt with a line cap.
+- **Lyric cards**: share selected lines as a picture with the cover in the album colors. The line limit is adjustable.
 
     </td>
     <td width="50%" valign="top">
@@ -60,6 +63,7 @@
 - **AI playlists** from a prompt and **AI refine** for the Daily Mix. The AI only picks songs from your own library, so it cannot invent tracks.
 - **Listening stats**.
 - **Playlists** with custom covers.
+- **Playlist import and export**: M3U both ways, plus import of Spotify playlists exported as CSV (for example with Exportify).
 - **Smart artist splitting** for `feat.`, `;`, `vs.` and more.
 - **Tag editor** powered by TagLib.
 - **Backup and restore**.

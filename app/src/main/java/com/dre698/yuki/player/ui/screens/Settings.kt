@@ -2,6 +2,13 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.YukiApp
+import com.dre698.yuki.player.playback.StreamCache
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.dre698.yuki.player.ui.theme.themeStyleOf
 import com.dre698.yuki.player.ui.theme.appDarkTheme
 import com.dre698.yuki.player.data.DefaultThemeColor
@@ -261,6 +268,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "Equalizer", "Shape the sound with a seven-band equalizer"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Wifi, "Wi-Fi quality", "Streaming quality on Wi-Fi"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.SignalCellularAlt, "Mobile data quality", "Streaming quality on mobile data"),
+    Hit(SettingsCategory.STREAMING, Icons.Rounded.Storage, "Streaming cache", "Replayed songs are not downloaded again"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Dns, "Lossless sources", "Add an addon server to stream lossless"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.CloudDownload, "Fetch lyrics online", "Look up lyrics automatically when none are saved"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.FormatListNumbered, "Lyrics source priority", "Choose which lyrics source is tried first"),
@@ -825,6 +833,38 @@ private fun StreamingPage(onOpenStreamingSources: () -> Unit) {
             Icons.Rounded.Dns,
             onClick = onOpenStreamingSources,
         )
+    }
+    Section(tr("Cache")) {
+        StreamCacheSetting(app)
+    }
+}
+
+@Composable
+private fun StreamCacheSetting(app: YukiApp) {
+    val limit by app.settings.streamCacheMb.flow.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableIntStateOf(0) }
+    val used by produceState(0L, version) { value = withContext(Dispatchers.IO) { StreamCache.size(app) } }
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        RowHeader(Icons.Rounded.Storage, tr("Streaming cache"), tr("Replayed songs are not downloaded again"))
+        Spacer(Modifier.padding(top = 8.dp))
+        ChoiceGroup(listOf(0 to tr("Off"), 256 to "256M", 512 to "512M", 1024 to "1G", 2048 to "2G"), limit) {
+            app.settings.streamCacheMb.set(it)
+            scope.launch {
+                withContext(Dispatchers.IO) { StreamCache.trim(app) }
+                version++
+            }
+        }
+    }
+    ActionRow(
+        tr("Clear streaming cache"),
+        android.text.format.Formatter.formatShortFileSize(app, used),
+        Icons.Rounded.DeleteSweep,
+    ) {
+        scope.launch {
+            withContext(Dispatchers.IO) { StreamCache.clear(app) }
+            version++
+        }
     }
 }
 

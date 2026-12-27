@@ -141,6 +141,9 @@ class AppSettings(context: Context) {
     /** Seconds a song fades out at its end and the next one fades in at its start; 0 is off (plain gapless). */
     val crossfadeSec = IntPref(prefs, "crossfade_sec", 0)
 
+    /** Size limit of the streaming cache in MB; 0 is off. */
+    val streamCacheMb = IntPref(prefs, "stream_cache_mb", 512)
+
     /** Equalizer on/off, the seven band gains in dB (comma separated, see EqStore), and the saved custom presets as JSON. */
     val eqEnabled = BoolPref(prefs, "eq_enabled", false)
     val eqBands = StringPref(prefs, "eq_bands", "0.0,0.0,0.0,0.0,0.0,0.0,0.0")

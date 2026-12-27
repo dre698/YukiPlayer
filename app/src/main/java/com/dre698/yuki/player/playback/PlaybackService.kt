@@ -24,7 +24,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Timeline
 import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -68,17 +70,24 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        val dataSource = ResolvingDataSource.Factory(
-            DefaultDataSource.Factory(
-                this,
-                DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
-            )
-        ) { spec ->
+        val app = application as YukiApp
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val cached = DataSource.Factory {
+            if (app.settings.streamCacheMb.flow.value <= 0) http.createDataSource()
+            else CacheDataSource.Factory()
+                .setCache(StreamCache.get(app))
+                .setUpstreamDataSourceFactory(http)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+        }
+        // DefaultDataSource only sends http(s) through the cache; local files are read directly.
+        val dataSource = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, cached)) { spec ->
             if (spec.uri.scheme == "ytm") {
                 val id = spec.uri.lastPathSegment ?: throw java.io.IOException("bad ytm uri")
-                val r = QualityResolver.resolve(application as YukiApp, id)
+                val r = QualityResolver.resolve(app, id)
                 spec.buildUpon()
                     .setUri(Uri.parse(r.url))
+                    .setKey(StreamCache.keyOf(id, r))
                     .setHttpRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to r.userAgent))
                     .build()
             } else spec
@@ -223,7 +232,6 @@ class PlaybackService : MediaLibraryService() {
             combine(settings.eqEnabled.flow, settings.eqBands.flow) { on, bands -> on to bands }
                 .collect { (on, bands) -> equalizer.setTuning(on, manualCurve(EqStore.parseBands(bands))) }
         }
-        val app = application as YukiApp
         val wrapped = WrappingNextPlayer(player)
         // Fade between songs: the volume follows the position near the start and end of each song.
         scope.launch {

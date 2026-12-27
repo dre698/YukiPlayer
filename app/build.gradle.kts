@@ -102,4 +102,5 @@ dependencies {
     implementation(libs.reorderables)
     implementation(libs.smooth.corner.rect.android.compose)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    testImplementation(libs.junit)
 }

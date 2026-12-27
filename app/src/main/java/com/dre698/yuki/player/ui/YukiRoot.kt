@@ -119,6 +119,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.dre698.yuki.player.Shortcuts
+import com.dre698.yuki.player.data.PlaylistStore
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -482,6 +484,19 @@ private fun MainContent() {
     val sortedAlbums = remember(albums, albumSortRaw) { Sorts.sortAlbums(albums, albumSort) }
     val sortedArtists = remember(artists, artistSortRaw) { Sorts.sortArtists(artists, artistSort) }
     val sortedPlaylists = remember(playlists, playlistSortRaw) { Sorts.sortPlaylists(playlists, playlistSort) }
+
+    val favoritesRequested by Shortcuts.favoritesRequested.collectAsStateWithLifecycle()
+    LaunchedEffect(favoritesRequested) {
+        if (!favoritesRequested) return@LaunchedEffect
+        if (playlists.any { it.id == PlaylistStore.FAVORITES_ID }) {
+            if (expanded) setExpanded(false)
+            tab = destinations.lastIndex
+            detail = Detail.OfPlaylist(PlaylistStore.FAVORITES_ID)
+        } else {
+            Toast.makeText(context, tr("No favorites yet"), Toast.LENGTH_SHORT).show()
+        }
+        Shortcuts.favoritesRequested.value = false
+    }
 
     /** Opens a YouTube album, artist or playlist on top of the page that is showing. */
     fun openYt(ref: YtRef) {

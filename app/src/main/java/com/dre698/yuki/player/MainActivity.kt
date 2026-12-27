@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
         val link = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)
         else uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString()
         when {
+            intent.action == Shortcuts.SHUFFLE_ALL -> lifecycleScope.launch { shuffleAll(applicationContext) }
+            intent.action == Shortcuts.OPEN_FAVORITES -> Shortcuts.favoritesRequested.value = true
             link != null -> lifecycleScope.launch { playLink(applicationContext, link) }
             uri != null -> lifecycleScope.launch { playExternal(applicationContext, uri) }
         }

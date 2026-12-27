@@ -196,6 +196,8 @@ object I18n {
         "Lyric card lines" to "Jumlah baris kartu lirik",
         "Most lines you can pick for a shared card" to "Batas baris yang bisa dipilih untuk dibagikan",
         "Couldn't make the card" to "Gagal membuat kartu",
+        "No songs on this device yet" to "Belum ada lagu di perangkat ini",
+        "No favorites yet" to "Belum ada lagu favorit",
         "Skip silence" to "Lewati hening",
         "Keep playing after close" to "Tetap putar setelah ditutup",
         "Keep music playing when the app is swiped away from recents" to "Tetap putar musik saat app dihapus dari recents",

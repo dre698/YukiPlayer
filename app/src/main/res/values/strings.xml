@@ -7,4 +7,6 @@
     <string name="widget_label_bar">Yuki Player Bar</string>
     <string name="widget_label_control">Yuki Player Controls</string>
     <string name="widget_label_grid">Yuki Player Grid</string>
+    <string name="shortcut_shuffle">Shuffle all</string>
+    <string name="shortcut_favorites">Favorites</string>
 </resources>

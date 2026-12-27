@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shuffle_all"
+        android:icon="@drawable/ic_shortcut_shuffle"
+        android:shortcutShortLabel="@string/shortcut_shuffle">
+        <intent
+            android:action="com.dre698.yuki.player.SHUFFLE_ALL"
+            android:targetPackage="com.dre698.yuki.player"
+            android:targetClass="com.dre698.yuki.player.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="favorites"
+        android:icon="@drawable/ic_shortcut_favorite"
+        android:shortcutShortLabel="@string/shortcut_favorites">
+        <intent
+            android:action="com.dre698.yuki.player.OPEN_FAVORITES"
+            android:targetPackage="com.dre698.yuki.player"
+            android:targetClass="com.dre698.yuki.player.MainActivity" />
+    </shortcut>
+</shortcuts>

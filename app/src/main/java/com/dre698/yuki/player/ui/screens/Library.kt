@@ -2,6 +2,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import androidx.compose.material.icons.rounded.FileOpen
 import com.dre698.yuki.player.ui.components.ExpressiveTextField
 import com.dre698.yuki.player.ui.components.LocalBackBlocked
 import com.dre698.yuki.player.ui.components.PredictiveAlertDialog
@@ -708,9 +709,19 @@ fun PlaylistsTab(
     onCreateWithAi: () -> Unit,
 ) {
     var creating by remember { mutableStateOf(false) }
+    val files = rememberPlaylistFiles()
+    val actions: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = files.import) {
+                Icon(Icons.Rounded.FileOpen, tr("Import playlist"))
+            }
+            Spacer(Modifier.width(8.dp))
+            SortButton(Sorts.playlists, sort, onSort)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
-        if (compact) CompactHeader("${playlists.size} ${tr("playlists")}") { SortButton(Sorts.playlists, sort, onSort) }
-        else ScreenHeader(tr("Playlists"), "${playlists.size} ${tr("playlists")}", trailing = { SortButton(Sorts.playlists, sort, onSort) })
+        if (compact) CompactHeader("${playlists.size} ${tr("playlists")}", actions)
+        else ScreenHeader(tr("Playlists"), "${playlists.size} ${tr("playlists")}", trailing = actions)
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { creating = true }, modifier = Modifier.height(56.dp)) {
                 Icon(Icons.Rounded.Add, null)
@@ -751,6 +762,7 @@ fun PlaylistsTab(
                     Box {
                         IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, tr("More")) }
                         ExpressiveMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            ExpressiveMenuItem(text = { Text(tr("Export as M3U")) }, onClick = { menu = false; files.export(p) })
                             ExpressiveMenuItem(text = { Text(tr("Delete")) }, onClick = { menu = false; onDelete(p) })
                         }
                     }

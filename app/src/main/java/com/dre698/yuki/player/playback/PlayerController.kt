@@ -35,6 +35,8 @@ class PlayerController(private val context: Context, private val scope: Coroutin
     private var controller: MediaController? = null
     private val pending = ArrayList<(MediaController) -> Unit>()
     private var library: Map<String, Song> = emptyMap()
+    /** Files opened from other apps; they are not in any library, so a rescan must not forget them. */
+    private val external = HashMap<String, Song>()
     private val prefs = context.getSharedPreferences("yuki_playback", Context.MODE_PRIVATE)
     private var savedQueueKey = ""
     private var restored = false
@@ -139,7 +141,7 @@ class PlayerController(private val context: Context, private val scope: Coroutin
                 while (playing && isActive) {
                     controller?.let {
                         _positionMs.value = it.currentPosition
-                        if (++tick % 25 == 0) {
+                        if (++tick % 25 == 0 && !hasExternal(it)) {
                             prefs.edit()
                                 .putLong("position", it.currentPosition)
                                 .putInt("index", it.currentMediaItemIndex)
@@ -156,7 +158,7 @@ class PlayerController(private val context: Context, private val scope: Coroutin
     fun songById(mediaId: String): Song? = library[mediaId]
 
     fun setLibrary(songs: List<Song>) {
-        library = songs.associateBy { it.id.toString() }
+        library = songs.associateBy { it.id.toString() } + external
         libraryLoaded = true
         controller?.let { refresh(it) }
         restoreIfEmpty()
@@ -170,6 +172,15 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Plays a file from another app. It is left out of the saved queue: its access ends with this session. */
+    fun playExternal(song: Song) {
+        external[song.id.toString()] = song
+        library = library + (song.id.toString() to song)
+        play(listOf(song), 0)
+    }
+
+    private fun hasExternal(p: Player) = (0 until p.mediaItemCount).any { p.getMediaItemAt(it).mediaId in external }
+
     /** Makes extra songs (YouTube Music) known to the queue without replacing the local library. */
     fun addToLibrary(songs: List<Song>) {
         library = library + songs.associateBy { it.id.toString() }
@@ -178,7 +189,7 @@ class PlayerController(private val context: Context, private val scope: Coroutin
 
     /** Saves the queue, current item, position and modes so the next launch can pick up where it stopped. */
     private fun persist(p: Player) {
-        if (p.mediaItemCount == 0) return
+        if (p.mediaItemCount == 0 || hasExternal(p)) return
         val ids = (0 until p.mediaItemCount).joinToString(",") { p.getMediaItemAt(it).mediaId }
         val edit = prefs.edit()
         if (ids != savedQueueKey) {

@@ -1,5 +1,6 @@
 package com.dre698.yuki.player
 
+import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -10,9 +11,11 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.WindowRecomposerFactory
 import androidx.compose.ui.platform.WindowRecomposerPolicy
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.lifecycle.lifecycleScope
 import com.dre698.yuki.player.data.LowRam
 import com.dre698.yuki.player.ui.YukiRoot
 import com.dre698.yuki.player.ui.theme.YukiTheme
+import kotlinx.coroutines.launch
 
 @OptIn(InternalComposeUiApi::class)
 class MainActivity : ComponentActivity() {
@@ -24,9 +27,21 @@ class MainActivity : ComponentActivity() {
         motionScale.system = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW } ?: return
+        lifecycleScope.launch { playExternal(applicationContext, uri) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Not on recreation or a relaunch from recents, which would replay the file.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
         WindowRecomposerPolicy.setFactory(WindowRecomposerFactory { view -> view.createLifecycleAwareWindowRecomposer(motionScale) })
         setContent {
             YukiTheme {

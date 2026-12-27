@@ -243,6 +243,9 @@ class AppSettings(context: Context) {
     /** Lyrics text size in percent of the default. */
     val lyricsSize = IntPref(prefs, "lyrics_size", 100)
 
+    /** How many lines a shared lyric card can hold. */
+    val lyricCardLines = IntPref(prefs, "lyric_card_lines", 6)
+
     val immersiveLyrics = BoolPref(prefs, "immersive_lyrics", true)
     val autoUpdateCheck = BoolPref(prefs, "auto_update_check", true)
     val immersiveTimeout = IntPref(prefs, "immersive_timeout", 5)

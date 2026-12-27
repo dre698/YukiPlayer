@@ -754,6 +754,7 @@ private fun PlayerPage() {
         }
         SwitchRow(tr("Lyrics preview"), tr("Show the current line above the seek bar"), settings.lyricsPreview, Icons.Rounded.Subtitles)
         SwitchRow(tr("Keep screen on"), tr("While lyrics are open"), settings.keepScreenOnLyrics, Icons.Rounded.Visibility)
+        LyricCardLinesPicker(settings.lyricCardLines)
     }
 }
 
@@ -1881,6 +1882,26 @@ private fun ColorAccuracyPicker(pref: IntPref) {
             tr("Low picks the most vivid color of the cover, high stays closer to its real colors"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A slider for how many lines fit on a shared lyric card. */
+@Composable
+private fun LyricCardLinesPicker(pref: IntPref) {
+    val value by pref.flow.collectAsStateWithLifecycle()
+    Column(Modifier.segment().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                RowHeader(Icons.Rounded.Subtitles, tr("Lyric card lines"), tr("Most lines you can pick for a shared card"))
+            }
+            ValueChip("$value")
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { v -> v.roundToInt().let { if (it != value) pref.set(it) } },
+            valueRange = 1f..20f,
+            steps = 18,
         )
     }
 }

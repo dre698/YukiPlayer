@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dre698.yuki.player.data.ArtCache
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.i18n.tr
@@ -52,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val MAX_LINES = 6
 private const val WIDTH = 1080
 private const val PAD = 80
 private const val COVER = 176
@@ -74,12 +74,13 @@ fun LyricCardSheet(song: Song, lyrics: Lyrics, onDismiss: () -> Unit) {
     }
     var picked by remember(lyrics) { mutableStateOf(setOf(current)) }
     var busy by remember { mutableStateOf(false) }
+    val maxLines by app.settings.lyricCardLines.flow.collectAsStateWithLifecycle()
 
     PredictiveBottomSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text(tr("Lyric card"), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "${tr("Pick up to 6 lines")} · ${picked.size}/$MAX_LINES",
+                "${tr("Lines picked")} · ${picked.size}/$maxLines",
                 Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
@@ -92,7 +93,7 @@ fun LyricCardSheet(song: Song, lyrics: Lyrics, onDismiss: () -> Unit) {
                     if (text.isBlank()) return@itemsIndexed
                     val on = i in picked
                     Surface(
-                        onClick = { picked = if (on) picked - i else if (picked.size < MAX_LINES) picked + i else picked },
+                        onClick = { picked = if (on) picked - i else if (picked.size < maxLines) picked + i else picked },
                         shape = RoundedCornerShape(if (on) 24.dp else 12.dp),
                         color = if (on) scheme.primary else scheme.surfaceContainerHigh,
                         contentColor = if (on) scheme.onPrimary else scheme.onSurface,

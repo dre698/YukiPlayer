@@ -198,6 +198,8 @@ object I18n {
         "Couldn't make the card" to "Gagal membuat kartu",
         "No songs on this device yet" to "Belum ada lagu di perangkat ini",
         "No favorites yet" to "Belum ada lagu favorit",
+        "Importing from Spotify" to "Mengimpor dari Spotify",
+        "Couldn't reach YouTube Music" to "Gagal terhubung ke YouTube Music",
         "Skip silence" to "Lewati hening",
         "Keep playing after close" to "Tetap putar setelah ditutup",
         "Keep music playing when the app is swiped away from recents" to "Tetap putar musik saat app dihapus dari recents",

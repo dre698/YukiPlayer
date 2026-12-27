@@ -99,6 +99,13 @@ class YtRepo(context: Context, private val controller: PlayerController) {
         all
     }
 
+    /** Song results for [query] that are not kept; pass the ones that get used to [adopt]. */
+    suspend fun findTracks(query: String): List<Song> = tracks(client.search(query, YtFilter.SONGS).rows)
+
+    fun adopt(songs: List<Song>) {
+        register(songs)
+    }
+
     suspend fun suggestions(input: String): List<String> = client.suggestions(input)
 
     // ---- artist and album pages ---------------------------------------------------------

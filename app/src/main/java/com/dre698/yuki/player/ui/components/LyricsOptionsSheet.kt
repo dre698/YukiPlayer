@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
@@ -64,6 +65,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +115,12 @@ fun LyricsOptionsSheet(
     }
     val legacyWritePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) exportNow() else Toast.makeText(context, tr("Allow storage access to export lyrics"), Toast.LENGTH_LONG).show()
+    }
+
+    var makingCard by remember { mutableStateOf(false) }
+    if (makingCard && lyrics != null) {
+        LyricCardSheet(song, lyrics, onDismiss)
+        return
     }
 
     PredictiveBottomSheet(onDismiss = onDismiss) {
@@ -259,6 +268,15 @@ fun LyricsOptionsSheet(
                     },
                 ),
             )
+
+            if (lyrics != null && !lyrics.instrumental) {
+                Spacer(Modifier.height(12.dp))
+                Group(
+                    listOf<@Composable (Shape) -> Unit>(
+                        { shape -> ActionItem(shape, Icons.Rounded.Image, tr("Share lyric card"), tr("Turn a few lines into a picture")) { makingCard = true } },
+                    ),
+                )
+            }
 
             SectionLabel(tr("Lyrics file"))
             Group(

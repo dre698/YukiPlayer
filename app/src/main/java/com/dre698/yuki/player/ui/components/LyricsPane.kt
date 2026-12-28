@@ -12,7 +12,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,10 +40,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,11 +107,57 @@ private const val RETARGET_STIFFNESS = 180f
 private const val STAGGER_STEPS = 3
 private const val STAGGER_FRACTION = 0.06f
 
-/** One handover: how far the list is going and how long it takes. */
-private class ScrollRun(val id: Int, val delta: Float, val durationMs: Int) {
-    /** The last row arrives this long after the list sets off. */
-    val spanMs: Float get() = durationMs * (1f + STAGGER_FRACTION * STAGGER_STEPS)
+/** One handover: which one it is and how far the list is going. */
+private class ScrollRun(val id: Int, val delta: Float)
+
+/**
+ * Where the glide has been over the last frames. A trailing row is drawn where the list was a moment
+ * ago, which stays continuous however often the glide is retargeted.
+ */
+private class ScrollTrail {
+    private val times = LongArray(TRAIL_SIZE)
+    private val positions = FloatArray(TRAIL_SIZE)
+    private var head = 0
+    private var count = 0
+
+    /** Distance glided so far, in pixels. */
+    var total = 0f
+
+    /** Time of the last recorded frame; reading it redraws the trailing rows. */
+    val clock = mutableLongStateOf(0L)
+
+    val latest: Float get() = if (count == 0) total else positions[(head - 1 + TRAIL_SIZE) % TRAIL_SIZE]
+
+    fun record(nanos: Long) {
+        times[head] = nanos
+        positions[head] = total
+        head = (head + 1) % TRAIL_SIZE
+        if (count < TRAIL_SIZE) count++
+        clock.longValue = nanos
+    }
+
+    /** How far behind the list a row running [delayMs] late is. */
+    fun lag(delayMs: Float): Float {
+        val wanted = clock.longValue - (delayMs * 1_000_000f).toLong()
+        var newerTime = 0L
+        var newer = total
+        for (back in 1..count) {
+            val i = (head - back + TRAIL_SIZE) % TRAIL_SIZE
+            if (times[i] <= wanted) {
+                if (back == 1) return total - positions[i]
+                val f = (wanted - times[i]).toFloat() / (newerTime - times[i]).coerceAtLeast(1L)
+                return total - (positions[i] + (newer - positions[i]) * f)
+            }
+            newerTime = times[i]
+            newer = positions[i]
+        }
+        return total - newer
+    }
 }
+
+private const val TRAIL_SIZE = 64
+/** The trail stops being recorded once the list has been still this long. */
+private const val TRAIL_IDLE_NS = 200_000_000L
 
 /**
  * Apple-Music-style lyrics. Synced lyrics highlight the active line; word-synced lyrics additionally
@@ -281,16 +324,22 @@ private fun SyncedLyrics(
     var followAfter by remember(lyrics) { mutableLongStateOf(0L) }
     var positioned by remember(lyrics) { mutableStateOf(false) }
     // One frame clock for the whole handover instead of an animation per row.
-    var run by remember(lyrics) { mutableStateOf(ScrollRun(0, 0f, SCROLL_MS)) }
-    val since = remember(lyrics) { mutableFloatStateOf(0f) }
-    // Speed of the glide in progress (px/s), so the next one carries on from it instead of from rest.
-    val velocity = remember(lyrics) { floatArrayOf(0f) }
+    var run by remember(lyrics) { mutableStateOf(ScrollRun(0, 0f)) }
+    val trail = remember(lyrics) { ScrollTrail() }
     LaunchedEffect(run.id) {
         if (run.id == 0) return@LaunchedEffect
-        animate(0f, run.spanMs, animationSpec = tween(run.spanMs.toInt(), easing = LinearEasing)) { v, _ ->
-            since.floatValue = v
+        var movedAt = withFrameNanos { trail.record(it); it }
+        var idle = false
+        while (!idle) {
+            withFrameNanos {
+                if (trail.total != trail.latest) movedAt = it
+                trail.record(it)
+                idle = it - movedAt > TRAIL_IDLE_NS
+            }
         }
     }
+    // Speed of the glide in progress (px/s), so the next one carries on from it instead of from rest.
+    val velocity = remember(lyrics) { floatArrayOf(0f) }
     val latestPosition by rememberUpdatedState(positionMs)
     val latestPlaying by rememberUpdatedState(isPlaying)
     val latestThrottle by rememberUpdatedState(LocalLyricsThrottle.current)
@@ -332,11 +381,7 @@ private fun SyncedLyrics(
                     .filter { it.index < target && it.index !in active && lyrics.lines[it.index].isInterlude }
                     .sumOf { it.size }
                 val interrupted = velocity[0] != 0f
-                // No trailing rows when another change lands before they would arrive: they would jump.
-                val span = ScrollRun(0, 0f, SCROLL_MS).spanMs.toLong()
-                val rushed = interrupted || lyrics.activeAt(latestPosition() + span) != active
-                run = ScrollRun(run.id + 1, if (rushed) 0f else delta, SCROLL_MS)
-                since.floatValue = 0f
+                run = ScrollRun(run.id + 1, delta)
                 listState.scroll {
                     var last = 0f
                     animate(
@@ -349,7 +394,7 @@ private fun SyncedLyrics(
                             tween(durationMillis = SCROLL_MS, easing = LyricEasing)
                         },
                     ) { value, speed ->
-                        scrollBy(value - last)
+                        trail.total += scrollBy(value - last)
                         last = value
                         velocity[0] = speed
                     }
@@ -382,8 +427,7 @@ private fun SyncedLyrics(
                 val behind = if (run.delta >= 0f) i - focus else focus - i
                 LyricLineItem(
                     index = i,
-                    run = run,
-                    since = since,
+                    trail = trail,
                     staggerRows = behind.coerceIn(0, STAGGER_STEPS),
                     line = line,
                     nextTime = next,
@@ -414,8 +458,7 @@ private fun SyncedLyrics(
 @Composable
 private fun LyricLineItem(
     index: Int,
-    run: ScrollRun,
-    since: MutableFloatState,
+    trail: ScrollTrail,
     staggerRows: Int,
     line: LyricLine,
     nextTime: Long,
@@ -438,6 +481,12 @@ private fun LyricLineItem(
     onClick: () -> Unit,
 ) {
     val active = role == LineRole.Active
+    // Eased, so a row does not jump when the line being followed moves and its place in the queue changes.
+    val staggerDelay = animateFloatAsState(
+        targetValue = staggerRows * STAGGER_FRACTION * SCROLL_MS,
+        animationSpec = tween(LYRIC_SETTLE_MS, easing = LyricEasing),
+        label = "lineDelay",
+    )
     val exiting = LocalLyricsExiting.current
     // A duet's secondary voice is pushed to the opposite side; everything else keeps the base align.
     val effectiveAlign = if (primaryAgent != null && line.agent != null && line.agent != primaryAgent) {
@@ -511,16 +560,8 @@ private fun LyricLineItem(
                 transformOrigin = TransformOrigin(originX, 0.5f)
                 // The list has already taken this row part of the way; giving back what it has not
                 // earned yet is what makes it trail. Rows with no delay never read the clock.
-                val staggerDelay = staggerRows * STAGGER_FRACTION * run.durationMs
-                translationY = if (staggerDelay <= 0f) {
-                    0f
-                } else {
-                    val elapsed = since.floatValue
-                    run.delta * (
-                        LyricEasing.transform((elapsed / run.durationMs).coerceIn(0f, 1f)) -
-                            LyricEasing.transform(((elapsed - staggerDelay) / run.durationMs).coerceIn(0f, 1f))
-                        )
-                }
+                val delayMs = staggerDelay.value
+                translationY = if (delayMs <= 0f) 0f else trail.lag(delayMs)
             }
             .then(if (blurRadius > 0.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Unbounded) else Modifier)
             // After the layer and the blur, so the layer is wider than the text and the blur is not cut at its edges.

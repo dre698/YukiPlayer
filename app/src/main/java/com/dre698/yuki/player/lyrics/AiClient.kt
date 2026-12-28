@@ -40,7 +40,7 @@ internal object AiClient {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() }?.toString(Charsets.UTF_8).orEmpty()
-            if (code !in 200..299) throw IOException("http $code ${text.take(160)}")
+            if (code !in 200..299) throw IOException("http $code ${errorOf(text)}")
             val root = JSONObject(text)
             val (tin, tout, tthink) = usageOf(gemini, root)
             AiUsage.record(AiCall(System.currentTimeMillis(), cfg.provider, cfg.model, kind, tin, tout, tthink, ok = true))
@@ -61,6 +61,16 @@ internal object AiClient {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** The provider's own message from an error body, so the reason is readable in a short toast. */
+    private fun errorOf(body: String): String {
+        val message = runCatching {
+            val t = body.trim()
+            val root = if (t.startsWith("[")) JSONArray(t).getJSONObject(0) else JSONObject(t)
+            root.optJSONObject("error")?.optString("message")
+        }.getOrNull()
+        return (message?.takeIf { it.isNotBlank() } ?: body).replace(Regex("\\s+"), " ").trim().take(160)
     }
 
     /** Prompt, output and thinking tokens as the provider reports them. Output never includes thinking. */

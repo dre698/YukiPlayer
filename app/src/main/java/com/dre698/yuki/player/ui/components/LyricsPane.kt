@@ -20,10 +20,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring as motionSpring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -100,6 +100,8 @@ private fun TextAlign.opposite(): TextAlign = when (this) {
 private val LyricEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 private const val LYRIC_SETTLE_MS = 400
 private const val SCROLL_MS = 500
+/** Pull of the spring that takes over a glide cut off by the next line change. */
+private const val RETARGET_STIFFNESS = 180f
 
 /**
  * Rows after the one being scrolled to set off slightly later than the row before it, up to
@@ -281,6 +283,8 @@ private fun SyncedLyrics(
     // One frame clock for the whole handover instead of an animation per row.
     var run by remember(lyrics) { mutableStateOf(ScrollRun(0, 0f, SCROLL_MS)) }
     val since = remember(lyrics) { mutableFloatStateOf(0f) }
+    // Speed of the glide in progress (px/s), so the next one carries on from it instead of from rest.
+    val velocity = remember(lyrics) { floatArrayOf(0f) }
     LaunchedEffect(run.id) {
         if (run.id == 0) return@LaunchedEffect
         animate(0f, run.spanMs, animationSpec = tween(run.spanMs.toInt(), easing = LinearEasing)) { v, _ ->
@@ -306,7 +310,10 @@ private fun SyncedLyrics(
     // A manual drag pauses auto-follow for a moment.
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
-            if (it is DragInteraction) followAfter = SystemClock.uptimeMillis() + 2500L
+            if (it is DragInteraction) {
+                velocity[0] = 0f
+                followAfter = SystemClock.uptimeMillis() + 2500L
+            }
         }
     }
 
@@ -324,11 +331,33 @@ private fun SyncedLyrics(
                 val collapsing = listState.layoutInfo.visibleItemsInfo
                     .filter { it.index < target && it.index !in active && lyrics.lines[it.index].isInterlude }
                     .sumOf { it.size }
-                run = ScrollRun(run.id + 1, delta, SCROLL_MS)
+                val interrupted = velocity[0] != 0f
+                // No trailing rows when another change lands before they would arrive: they would jump.
+                val span = ScrollRun(0, 0f, SCROLL_MS).spanMs.toLong()
+                val rushed = interrupted || lyrics.activeAt(latestPosition() + span) != active
+                run = ScrollRun(run.id + 1, if (rushed) 0f else delta, SCROLL_MS)
                 since.floatValue = 0f
-                listState.animateScrollBy(delta - collapsing, tween(durationMillis = SCROLL_MS, easing = LyricEasing))
+                listState.scroll {
+                    var last = 0f
+                    animate(
+                        initialValue = 0f,
+                        targetValue = delta - collapsing,
+                        initialVelocity = velocity[0],
+                        animationSpec = if (interrupted) {
+                            motionSpring(dampingRatio = 1f, stiffness = RETARGET_STIFFNESS)
+                        } else {
+                            tween(durationMillis = SCROLL_MS, easing = LyricEasing)
+                        },
+                    ) { value, speed ->
+                        scrollBy(value - last)
+                        last = value
+                        velocity[0] = speed
+                    }
+                }
             }
+            velocity[0] = 0f
         } else {
+            velocity[0] = 0f
             listState.scrollToItem(target)
             positioned = true
         }

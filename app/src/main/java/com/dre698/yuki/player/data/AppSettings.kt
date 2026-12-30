@@ -243,6 +243,11 @@ class AppSettings(context: Context) {
     /** "start", "center" or "end". */
     val lyricsAlign = StringPref(prefs, "lyrics_align", "start")
 
+    /** "rounded", "sans", "serif", "mono", or an imported file. */
+    val lyricsFont = StringPref(prefs, "lyrics_font", "rounded")
+    /** File name of the imported lyrics font, shown in settings. */
+    val lyricsFontName = StringPref(prefs, "lyrics_font_name", "")
+
     /** Lyrics text size in percent of the default. */
     val lyricsSize = IntPref(prefs, "lyrics_size", 100)
 

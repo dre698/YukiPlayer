@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import com.dre698.yuki.player.ui.theme.LyricsFontStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,68 +105,70 @@ fun LyricsPreview(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier
     val gapStart = lyrics?.lines?.getOrNull(index)?.time ?: 0L
     val gapEnd = lyrics?.lines?.getOrNull(index + 1)?.time ?: (gapStart + 4000L)
 
-    Box(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedContent(
-                targetState = line,
-                transitionSpec = {
-                    (slideInVertically { it / 3 } + fadeIn()) togetherWith (slideOutVertically { -it / 3 } + fadeOut())
-                },
-                label = "lyricsPreview",
-                modifier = Modifier.weight(1f, fill = false),
-            ) { shown ->
-                if (shown.text == GAP_MARK) {
-                    Canvas(Modifier.size(42.dp, 12.dp)) {
-                        val progress = if (gapEnd > gapStart) ((frame.longValue - gapStart).toFloat() / (gapEnd - gapStart)).coerceIn(0f, 1f) else 0f
-                        val r = 3.5.dp.toPx()
-                        for (i in 0..2) {
-                            val lit = (progress * 3f - i).coerceIn(0f, 1f)
-                            drawCircle(
-                                color = color.copy(alpha = 0.3f + 0.7f * lit),
-                                radius = r * (0.8f + 0.3f * lit),
-                                center = Offset(r + i * r * 3.2f, size.height / 2f),
-                            )
+    LyricsFontStyle {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedContent(
+                    targetState = line,
+                    transitionSpec = {
+                        (slideInVertically { it / 3 } + fadeIn()) togetherWith (slideOutVertically { -it / 3 } + fadeOut())
+                    },
+                    label = "lyricsPreview",
+                    modifier = Modifier.weight(1f, fill = false),
+                ) { shown ->
+                    if (shown.text == GAP_MARK) {
+                        Canvas(Modifier.size(42.dp, 12.dp)) {
+                            val progress = if (gapEnd > gapStart) ((frame.longValue - gapStart).toFloat() / (gapEnd - gapStart)).coerceIn(0f, 1f) else 0f
+                            val r = 3.5.dp.toPx()
+                            for (i in 0..2) {
+                                val lit = (progress * 3f - i).coerceIn(0f, 1f)
+                                drawCircle(
+                                    color = color.copy(alpha = 0.3f + 0.7f * lit),
+                                    radius = r * (0.8f + 0.3f * lit),
+                                    center = Offset(r + i * r * 3.2f, size.height / 2f),
+                                )
+                            }
                         }
+                        return@AnimatedContent
                     }
-                    return@AnimatedContent
+                    val words = shown.words
+                    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                    val featherPx = with(LocalDensity.current) { 10.dp.toPx() }
+                    val base = color.copy(alpha = if (dim) 0.55f else 1f)
+                    Text(
+                        text = shown.text,
+                        color = if (words != null && !dim) Color.Transparent else base,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layout = it },
+                        modifier = if (words != null && !dim) {
+                            Modifier.drawWithContent {
+                                drawContent()
+                                layout?.let { drawWordFill(it, words, frame.longValue, color, color.copy(alpha = UNSUNG_ALPHA), featherPx) }
+                            }
+                        } else Modifier,
+                    )
                 }
-                val words = shown.words
-                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                val featherPx = with(LocalDensity.current) { 10.dp.toPx() }
-                val base = color.copy(alpha = if (dim) 0.55f else 1f)
-                Text(
-                    text = shown.text,
-                    color = if (words != null && !dim) Color.Transparent else base,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { layout = it },
-                    modifier = if (words != null && !dim) {
-                        Modifier.drawWithContent {
-                            drawContent()
-                            layout?.let { drawWordFill(it, words, frame.longValue, color, color.copy(alpha = UNSUNG_ALPHA), featherPx) }
-                        }
-                    } else Modifier,
+                Spacer(Modifier.width(6.dp))
+                // Disclosure hint: tapping the line opens the full lyrics.
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = color.copy(alpha = 0.55f),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            // Disclosure hint: tapping the line opens the full lyrics.
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = color.copy(alpha = 0.55f),
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }

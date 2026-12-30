@@ -42,6 +42,7 @@
 - **Addons**: plug in your own HTTP server (`/manifest.json`, `/search`, `/stream/{id}`) as a lossless source, with YouTube as fallback.
 - **7-band equalizer** built as a Media3 audio processor.
 - **Downloads** from streaming sources.
+- **Lyrics font** (*Lyrics menu > Text*): Rounded, Sans, Serif, Mono, or your own `.ttf`/`.otf` file.
 - **Full-song buffer** (optional, under *Settings > Streaming*): keeps up to 10 minutes of a song buffered for instant seeking.
 - **Media notification**, home screen widget (Glance) and Android Auto browse tree.
 - **Open from other apps**: play audio files from a file manager or chat, and YouTube / YouTube Music song, playlist and album links through Share (tapping a link needs it enabled under *Open by default*).

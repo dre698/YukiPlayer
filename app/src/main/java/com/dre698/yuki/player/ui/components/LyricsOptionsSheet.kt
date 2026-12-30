@@ -1,5 +1,10 @@
 package com.dre698.yuki.player.ui.components
 
+import androidx.compose.material.icons.rounded.FontDownload
+import com.dre698.yuki.player.ui.theme.CUSTOM_FONT
+import com.dre698.yuki.player.ui.theme.importLyricsFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -115,6 +120,20 @@ fun LyricsOptionsSheet(
     }
     val legacyWritePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) exportNow() else Toast.makeText(context, tr("Allow storage access to export lyrics"), Toast.LENGTH_LONG).show()
+    }
+
+    val font by settings.lyricsFont.flow.collectAsStateWithLifecycle()
+    val fontName by settings.lyricsFontName.flow.collectAsStateWithLifecycle()
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val imported = withContext(Dispatchers.IO) { importLyricsFont(context.applicationContext, uri) }
+            if (imported == null) {
+                Toast.makeText(context, tr("Not a valid font file"), Toast.LENGTH_SHORT).show()
+            } else {
+                settings.lyricsFontName.set(imported.second)
+                settings.lyricsFont.set(imported.first)
+            }
+        }
     }
 
     var makingCard by remember { mutableStateOf(false) }
@@ -253,6 +272,27 @@ fun LyricsOptionsSheet(
                         SliderRow(shape, tr("Lyrics size"), "$size%", size.toFloat(), 70f..150f, 7) {
                             settings.lyricsSize.set((it / 10f).roundToInt() * 10)
                         }
+                    },
+                    { shape ->
+                        GroupRow(shape, null) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(tr("Font"), fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(10.dp))
+                                ChoiceGroup(
+                                    listOf("rounded" to tr("Rounded"), "sans" to "Sans", "serif" to "Serif", "mono" to "Mono"),
+                                    font,
+                                    perRow = 2,
+                                ) { settings.lyricsFont.set(it) }
+                            }
+                        }
+                    },
+                    { shape ->
+                        ActionItem(
+                            shape,
+                            Icons.Rounded.FontDownload,
+                            tr("Import font"),
+                            if (font.startsWith(CUSTOM_FONT)) "${tr("In use")}: $fontName" else tr("Use a .ttf or .otf file"),
+                        ) { fontPicker.launch(arrayOf("*/*")) }
                     },
                 ),
             )

@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import com.dre698.yuki.player.ui.theme.LyricsFontStyle
 import kotlin.math.sqrt
 import kotlin.math.sin
 import kotlin.math.exp
@@ -187,12 +188,14 @@ fun LyricsPane(
     /** When set (0..1), each line zooms out into place one after another; it replaces the three alphas above. */
     enter: (() -> Float)? = null,
 ) {
-    when {
-        lyrics.instrumental -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(tr("Instrumental"), color = color.copy(alpha = 0.7f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    LyricsFontStyle {
+        when {
+            lyrics.instrumental -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(tr("Instrumental"), color = color.copy(alpha = 0.7f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            !lyrics.synced -> PlainLyrics(lyrics, color, align, textScale, enter, modifier)
+            else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, inactiveAlpha, extrasAlpha, sungAlpha, enter, modifier)
         }
-        !lyrics.synced -> PlainLyrics(lyrics, color, align, textScale, enter, modifier)
-        else -> SyncedLyrics(lyrics, positionMs, isPlaying, onSeek, color, showTranslation, showRomanization, blurInactive, blurStrength, align, textScale, inactiveAlpha, extrasAlpha, sungAlpha, enter, modifier)
     }
 }
 

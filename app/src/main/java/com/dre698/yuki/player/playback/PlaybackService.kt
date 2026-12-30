@@ -38,6 +38,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -84,10 +85,11 @@ class PlaybackService : MediaLibraryService() {
         val dataSource = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, cached)) { spec ->
             if (spec.uri.scheme == "ytm") {
                 val id = spec.uri.lastPathSegment ?: throw java.io.IOException("bad ytm uri")
-                val r = QualityResolver.resolve(app, id)
+                val pin = StreamPins.resolve(app, id)
+                val r = pin.resolved
                 spec.buildUpon()
                     .setUri(Uri.parse(r.url))
-                    .setKey(StreamCache.keyOf(id, r))
+                    .setKey(pin.cacheKey)
                     .setHttpRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to r.userAgent))
                     .build()
             } else spec
@@ -105,7 +107,13 @@ class PlaybackService : MediaLibraryService() {
                     .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(replayGain, equalizer))
                     .build()
         }
+        // Start sooner than the default, and keep the last 30 s so a short rewind is instant.
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(50_000, 50_000, 1_000, 2_000)
+            .setBackBuffer(30_000, true)
+            .build()
         val player = ExoPlayer.Builder(this, renderers)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource))
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -164,6 +172,10 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val keep = listOf(player.currentMediaItemIndex, player.nextMediaItemIndex)
+                    .filter { it != C.INDEX_UNSET && it < player.mediaItemCount }
+                    .mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.lastPathSegment }
+                StreamPins.retain(keep.toSet())
                 applyGain(mediaItem)
                 prefetchAhead()
             }
@@ -177,8 +189,12 @@ class PlaybackService : MediaLibraryService() {
                 val id = player.currentMediaItem?.mediaId
                 val http = error.cause
                 // A cached stream URL can go stale (403): resolve it again once before giving up on the song.
-                if (id != null && id != retriedId && http is HttpDataSource.InvalidResponseCodeException) {
+                val videoId = player.currentMediaItem?.localConfiguration?.uri?.takeIf { it.scheme == "ytm" }?.lastPathSegment
+                val stale = http is HttpDataSource.InvalidResponseCodeException ||
+                    (videoId != null && StreamPins.isOffline(videoId))
+                if (id != null && id != retriedId && stale) {
                     retriedId = id
+                    videoId?.let { StreamPins.forget(app, it) }
                     StreamResolver.clearCache()
                     QualityResolver.clearCache()
                     player.prepare()

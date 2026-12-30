@@ -51,6 +51,11 @@ object QualityResolver {
 
     fun clearCache() = cache.clear()
 
+    /** Records the format of a stream that was served without a lookup. */
+    fun note(videoId: String, format: StreamFormat) {
+        lastFormat[videoId] = format
+    }
+
     /** Resolves in the background so the stream is ready when the song is reached. Errors are ignored. */
     fun prefetch(app: YukiApp, videoId: String) {
         val key = "$videoId|${qualityNow(app).key}"

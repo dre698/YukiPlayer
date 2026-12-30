@@ -90,6 +90,16 @@ class LyricsHolder(context: Context, private val scope: CoroutineScope, private 
         }
     }
 
+    /** Saves lyrics edited in the app and shows them. */
+    fun saveEdited(song: Song, lines: List<LyricLine>, synced: Boolean, onDone: (Boolean) -> Unit) {
+        scope.launch {
+            val saved = repo.saveEdited(song, lines, synced)
+            // Don't switch the view back if another song is showing by now.
+            if (saved && songId == song.id) start(song, force = false)
+            onDone(saved)
+        }
+    }
+
     /** Keeps the current lyrics permanently. */
     fun keep(song: Song, onDone: (Boolean) -> Unit) {
         scope.launch { onDone(repo.keep(song)) }

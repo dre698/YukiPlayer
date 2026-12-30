@@ -98,6 +98,19 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         lyrics
     }
 
+    /** Stores lyrics edited in the app. Files next to the song are not touched. */
+    suspend fun saveEdited(song: Song, lines: List<LyricLine>, synced: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val (ext, text) = serializeLyrics(lines, synced)
+        runCatching {
+            deleteStored(manualDir, song)
+            File(manualDir, "${song.id}.$ext").writeText(text)
+            // Also as the cached result, so the edit shows even when saved files don't rank first.
+            deleteStored(cacheDir, song)
+            File(cacheDir, "${song.id}.$ext").writeText(text)
+            File(cacheDir, "${song.id}.none").delete()
+        }.isSuccess
+    }
+
     /**
      * Imports the .ttml/.lrc files that sit next to [songs] (same name, or "Artist - Title") as saved
      * lyrics, so they stay even if the file is moved. Songs that already have saved or fetched

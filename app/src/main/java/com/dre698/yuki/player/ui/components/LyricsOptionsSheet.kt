@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import androidx.compose.material.icons.rounded.Edit
 import com.dre698.yuki.player.ui.theme.removeLyricsFont
 import androidx.compose.material.icons.rounded.FontDownload
 import com.dre698.yuki.player.ui.theme.CUSTOM_FONT
@@ -135,6 +136,12 @@ fun LyricsOptionsSheet(
                 settings.lyricsFont.set(imported.first)
             }
         }
+    }
+
+    var editing by remember { mutableStateOf<Pair<Song, Lyrics>?>(null) }
+    editing?.let { (target, original) ->
+        LyricsEditor(target, original, onDismiss)
+        return
     }
 
     var makingCard by remember { mutableStateOf(false) }
@@ -361,6 +368,12 @@ fun LyricsOptionsSheet(
                                     }
                                 }
                             }
+                        }
+                    },
+                    { shape ->
+                        ActionItem(shape, Icons.Rounded.Edit, tr("Edit lyrics"), tr("Fix the text or the line timing")) {
+                            if (lyrics != null && !lyrics.instrumental) editing = song to lyrics
+                            else Toast.makeText(context, tr("No lyrics loaded"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     { shape -> ActionItem(shape, Icons.Rounded.FileOpen, tr("Choose file"), tr(".ttml, .lrc or .txt")) { onDismiss(); onChooseFile() } },

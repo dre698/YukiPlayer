@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import com.dre698.yuki.player.ui.theme.removeLyricsFont
 import androidx.compose.material.icons.rounded.FontDownload
 import com.dre698.yuki.player.ui.theme.CUSTOM_FONT
 import com.dre698.yuki.player.ui.theme.importLyricsFont
@@ -234,9 +235,9 @@ fun LyricsOptionsSheet(
             )
 
             SectionLabel(tr("Text"))
-            Group(
-                listOf<@Composable (Shape) -> Unit>(
-                    { shape ->
+            AnimatedGroup(
+                listOf(
+                    entry { shape ->
                         GroupRow(shape, null) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(tr("Alignment"), fontWeight = FontWeight.SemiBold)
@@ -267,13 +268,13 @@ fun LyricsOptionsSheet(
                             }
                         }
                     },
-                    { shape ->
+                    entry { shape ->
                         // 70% to 150% in steps of 10.
                         SliderRow(shape, tr("Lyrics size"), "$size%", size.toFloat(), 70f..150f, 7) {
                             settings.lyricsSize.set((it / 10f).roundToInt() * 10)
                         }
                     },
-                    { shape ->
+                    entry { shape ->
                         GroupRow(shape, null) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(tr("Font"), fontWeight = FontWeight.SemiBold)
@@ -286,13 +287,23 @@ fun LyricsOptionsSheet(
                             }
                         }
                     },
-                    { shape ->
+                    entry { shape ->
                         ActionItem(
                             shape,
                             Icons.Rounded.FontDownload,
                             tr("Import font"),
                             if (font.startsWith(CUSTOM_FONT)) "${tr("In use")}: $fontName" else tr("Use a .ttf or .otf file"),
                         ) { fontPicker.launch(arrayOf("*/*")) }
+                    },
+                    entry(fontName.isNotEmpty()) { shape ->
+                        // Keeps the name while the row animates out.
+                        val shownName = remember { arrayOf("") }
+                        if (fontName.isNotEmpty()) shownName[0] = fontName
+                        ActionItem(shape, Icons.Rounded.Delete, tr("Remove imported font"), shownName[0], danger = true) {
+                            if (font.startsWith(CUSTOM_FONT)) settings.lyricsFont.set("rounded")
+                            settings.lyricsFontName.set("")
+                            removeLyricsFont(context)
+                        }
                     },
                 ),
             )
@@ -396,7 +407,7 @@ private fun AnimatedGroup(entries: List<Pair<Boolean, @Composable (Shape) -> Uni
             val big = 24.dp
             val small = 6.dp
             val top = if (i == 0) big else small
-            val bottom = if (i == entries.lastIndex) big else small
+            val bottom = if (i >= entries.indexOfLast { it.first }) big else small
             AnimatedVisibility(visible) {
                 // The gap lives inside the entry so a hidden one leaves no extra space.
                 Box(Modifier.padding(top = if (i == 0) 0.dp else 3.dp)) {

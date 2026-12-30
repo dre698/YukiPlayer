@@ -55,3 +55,8 @@ fun importLyricsFont(context: Context, uri: Uri): Pair<String, String>? = runCat
     dir.listFiles()?.filter { it != file }?.forEach { it.delete() }
     CUSTOM_FONT + file.name to name.substringBeforeLast('.')
 }.getOrNull()
+
+/** Deletes the imported font file. */
+fun removeLyricsFont(context: Context) {
+    fontDir(context).deleteRecursively()
+}

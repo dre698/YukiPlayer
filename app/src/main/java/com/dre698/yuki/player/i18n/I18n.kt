@@ -482,6 +482,7 @@ object I18n {
         "Font" to "Font",
         "Rounded" to "Bulat",
         "Import font" to "Impor font",
+        "Remove imported font" to "Hapus font impor",
         "In use" to "Dipakai",
         "Use a .ttf or .otf file" to "Pakai file .ttf atau .otf",
         "Not a valid font file" to "Bukan file font yang valid",

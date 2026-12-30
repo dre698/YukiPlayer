@@ -152,6 +152,9 @@ class AppSettings(context: Context) {
     /** Size limit of the streaming cache in MB; 0 is off. */
     val streamCacheMb = IntPref(prefs, "stream_cache_mb", 512)
 
+    /** Buffers the whole song for instant seeking; read when the player is created. */
+    val bufferFullSong = BoolPref(prefs, "buffer_full_song", false)
+
     /** Equalizer on/off, the seven band gains in dB (comma separated, see EqStore), and the saved custom presets as JSON. */
     val eqEnabled = BoolPref(prefs, "eq_enabled", false)
     val eqBands = StringPref(prefs, "eq_bands", "0.0,0.0,0.0,0.0,0.0,0.0,0.0")

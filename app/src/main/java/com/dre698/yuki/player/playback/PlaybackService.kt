@@ -107,10 +107,18 @@ class PlaybackService : MediaLibraryService() {
                     .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(replayGain, equalizer))
                     .build()
         }
-        // Start sooner than the default, and keep the last 30 s so a short rewind is instant.
+        // Start sooner than the default. Keeps the last 30 s for rewinding, or the whole song (up to 10 min)
+        // when the setting is on. The byte cap limits read-ahead for large files; 50 s is always buffered regardless.
+        val fullSong = app.settings.bufferFullSong.flow.value
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(50_000, 50_000, 1_000, 2_000)
-            .setBackBuffer(30_000, true)
+            .setBufferDurationsMs(50_000, if (fullSong) 600_000 else 50_000, 1_000, 2_000)
+            .setBackBuffer(if (fullSong) 600_000 else 30_000, true)
+            .apply {
+                if (fullSong) {
+                    setTargetBufferBytes(32 * 1024 * 1024)
+                    setPrioritizeTimeOverSizeThresholds(true)
+                }
+            }
             .build()
         val player = ExoPlayer.Builder(this, renderers)
             .setLoadControl(loadControl)

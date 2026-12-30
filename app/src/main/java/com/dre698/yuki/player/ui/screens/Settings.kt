@@ -269,6 +269,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Wifi, "Wi-Fi quality", "Streaming quality on Wi-Fi"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.SignalCellularAlt, "Mobile data quality", "Streaming quality on mobile data"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Storage, "Streaming cache", "Replayed songs are not downloaded again"),
+    Hit(SettingsCategory.STREAMING, Icons.Rounded.FastForward, "Buffer the whole song", "Instant seeking, uses more data. Applies after the app restarts"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Dns, "Lossless sources", "Add an addon server to stream lossless"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.CloudDownload, "Fetch lyrics online", "Look up lyrics automatically when none are saved"),
     Hit(SettingsCategory.LYRICS, Icons.Rounded.FormatListNumbered, "Lyrics source priority", "Choose which lyrics source is tried first"),
@@ -836,6 +837,7 @@ private fun StreamingPage(onOpenStreamingSources: () -> Unit) {
         )
     }
     Section(tr("Cache")) {
+        SwitchRow(tr("Buffer the whole song"), tr("Instant seeking, uses more data. Applies after the app restarts"), settings.bufferFullSong, Icons.Rounded.FastForward)
         StreamCacheSetting(app)
     }
 }

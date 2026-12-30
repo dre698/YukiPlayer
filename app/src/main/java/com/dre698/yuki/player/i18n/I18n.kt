@@ -177,6 +177,8 @@ object I18n {
         "Cache" to "Cache",
         "Streaming cache" to "Cache streaming",
         "Replayed songs are not downloaded again" to "Lagu yang diputar ulang tidak diunduh lagi",
+        "Buffer the whole song" to "Buffer satu lagu penuh",
+        "Instant seeking, uses more data. Applies after the app restarts" to "Maju-mundur instan, lebih boros kuota. Berlaku setelah aplikasi dimulai ulang",
         "Clear streaming cache" to "Hapus cache streaming",
         "Import playlist" to "Impor playlist",
         "Export as M3U" to "Ekspor ke M3U",

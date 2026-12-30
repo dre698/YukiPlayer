@@ -130,3 +130,24 @@ fun serializeLyrics(lines: List<LyricLine>, synced: Boolean): Pair<String, Strin
         append("</div></body></tt>")
     }
 }
+
+private const val CJK = "\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff々"
+private const val SMALL_KANA = "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮー"
+/** A kana or kanji with its small kana and punctuation, or a run of other characters. */
+private val SYNC_UNIT = Regex("[$CJK][$SMALL_KANA]*[\\u3000-\\u303f！？]*|[^\\s$CJK]+")
+
+/** The parts of the line that get their own time: the source's words, or else each word or CJK character. */
+fun LyricLine.syncUnits(): List<Pair<Int, Int>> =
+    words?.takeIf { it.isNotEmpty() }?.map { it.from to it.to }
+        ?: SYNC_UNIT.findAll(text).map { it.range.first to it.range.last + 1 }.toList()
+
+/** Times [units] from tapped positions: the start of each one, then the end of the last. */
+fun LyricLine.withTaps(units: List<Pair<Int, Int>>, taps: List<Long>): LyricLine {
+    require(taps.size == units.size + 1)
+    val times = taps.runningReduce { last, t -> maxOf(last, t) }
+    return copy(
+        time = times[0],
+        words = units.mapIndexed { i, (from, to) -> LyricWord(times[i], times[i + 1], from, to) },
+        lineEnd = -1L,
+    )
+}

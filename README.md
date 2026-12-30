@@ -43,6 +43,7 @@
 - **7-band equalizer** built as a Media3 audio processor.
 - **Downloads** from streaming sources.
 - **Lyrics editor** (*Lyrics menu > Lyrics file*): fix the text or the timing of each line; word timing is kept.
+- **Word sync** (*Lyrics menu > Lyrics file*): tap along at 0.5×, 0.75× or 1× to time each word of a line.
 - **Lyrics font** (*Lyrics menu > Text*): Rounded, Sans, Serif, Mono, or your own `.ttf`/`.otf` file.
 - **Full-song buffer** (optional, under *Settings > Streaming*): keeps up to 10 minutes of a song buffered for instant seeking.
 - **Media notification**, home screen widget (Glance) and Android Auto browse tree.

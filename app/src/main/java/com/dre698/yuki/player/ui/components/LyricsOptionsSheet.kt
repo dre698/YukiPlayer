@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.ui.components
 
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Edit
 import com.dre698.yuki.player.ui.theme.removeLyricsFont
 import androidx.compose.material.icons.rounded.FontDownload
@@ -141,6 +142,12 @@ fun LyricsOptionsSheet(
     var editing by remember { mutableStateOf<Pair<Song, Lyrics>?>(null) }
     editing?.let { (target, original) ->
         LyricsEditor(target, original, onDismiss)
+        return
+    }
+
+    var syncing by remember { mutableStateOf<Pair<Song, Lyrics>?>(null) }
+    syncing?.let { (target, original) ->
+        LyricsWordSync(target, original, onDismiss)
         return
     }
 
@@ -374,6 +381,12 @@ fun LyricsOptionsSheet(
                         ActionItem(shape, Icons.Rounded.Edit, tr("Edit lyrics"), tr("Fix the text or the line timing")) {
                             if (lyrics != null && !lyrics.instrumental) editing = song to lyrics
                             else Toast.makeText(context, tr("No lyrics loaded"), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    { shape ->
+                        ActionItem(shape, Icons.Rounded.TouchApp, tr("Sync per word"), tr("Tap along to time each word")) {
+                            if (lyrics != null && lyrics.synced) syncing = song to lyrics
+                            else Toast.makeText(context, tr("Needs synced lyrics"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     { shape -> ActionItem(shape, Icons.Rounded.FileOpen, tr("Choose file"), tr(".ttml, .lrc or .txt")) { onDismiss(); onChooseFile() } },

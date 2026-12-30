@@ -474,7 +474,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         val wordFirst = settings.preferTtml.flow.value
         val list = raceSources(song, settings.lyricsSourceOrder.flow.value, wordFirst, q.title.isNotEmpty(), includeSaved)
         if (list.isEmpty()) return LyricsUi.NotFound
-        val tasks: List<Deferred<Result<Found?>>> = list.map { s -> ioScope.async { runCatching { s.run(q) } } }
+        val tasks: List<Deferred<Result<Found?>>> = list.map { s -> ioScope.async { runCatching { search(s, q) } } }
         var failed = false
         val found = arrayOfNulls<Found>(list.size)
         try {
@@ -525,6 +525,26 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         return LyricsUi.NotFound
     }
 
+    /**
+     * Runs [source] with the tags as they are; on a miss, retries with each artist name on its own and
+     * no album, since a file tag often lists the franchise, the unit and every singer in one string.
+     */
+    private suspend fun search(source: Source, q: Query): Found? {
+        if (source.name == "Saved file" || source.name == "Local file") return source.run(q)
+        val first = runCatching { source.run(q) }
+        first.getOrNull()?.let { return it }
+        val retries = coroutineScope {
+            alternates(q).map { alt -> async { runCatching { source.run(alt) }.getOrNull() } }.awaitAll()
+        }
+        return retries.firstNotNullOfOrNull { it } ?: first.getOrThrow()
+    }
+
+    private fun alternates(q: Query): List<Query> {
+        if (q.artist.isEmpty()) return emptyList()
+        val names = q.artist.split(ARTIST_NAMES).map { it.trim() }.filter { it.length >= 2 }.take(3)
+        return (listOf(q.artist) + names).map { Query(it, q.title, "", q.durationSec) }.distinct().filter { it != q }
+    }
+
     private fun fits(q: Query, lyrics: Lyrics): Boolean {
         if (q.durationSec <= 0 || !lyrics.synced || lyrics.lines.isEmpty()) return true
         return lyrics.lines.last().time / 1000 <= q.durationSec + LATE_LYRICS_SECONDS
@@ -553,6 +573,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         private const val SAME_LANGUAGE = "\u0000same"
         private const val NEGATIVE_TTL_MS = 7L * 24 * 3600 * 1000
 
+        private val ARTIST_NAMES = Regex("""[,、，;；/／|｜&＆・･()（）\[\]]|\s(?:feat\.?|ft\.?|x|×)\s""", RegexOption.IGNORE_CASE)
         private val AUDIO_EXT = Regex("""\.(mp3|m4a|flac|ogg|oga|opus|wav|aac|alac|wma)$""", RegexOption.IGNORE_CASE)
         private val DECORATION = Regex(
             """\s*[(\[][^)\]]*(official|lyric|video|audio|visualizer|remaster|hq|hd)[^)\]]*[)\]]""",

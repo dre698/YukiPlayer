@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +74,9 @@ fun LyricsEditor(song: Song, lyrics: Lyrics, onClose: () -> Unit) {
     val synced = remember { lyrics.synced }
     var changed by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var timing by remember { mutableStateOf<Int?>(null) }
+    var wording by remember { mutableStateOf<Int?>(null) }
+    val now: (() -> Long)? = if (live) ({ app.controller.livePosition() + offset + sync }) else null
     val close = { if (changed) confirmDiscard = true else onClose() }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -93,7 +98,7 @@ fun LyricsEditor(song: Song, lyrics: Lyrics, onClose: () -> Unit) {
                             modifier = Modifier.padding(horizontal = 8.dp),
                             onClick = {
                                 // The text is applied here, once, so typing doesn't redo the word timing on every key.
-                                val result = lines.mapIndexed { i, line -> line.withText(texts[i]) }
+                                val result = lines.mapIndexed { i, line -> line.withText(texts[i]) }.sortedBy { it.time }
                                 app.lyrics.saveEdited(song, result, synced) { ok ->
                                     Toast.makeText(context, if (ok) tr("Lyrics saved") else tr("Could not save the lyrics"), Toast.LENGTH_SHORT).show()
                                     if (ok) onClose()
@@ -126,18 +131,21 @@ fun LyricsEditor(song: Song, lyrics: Lyrics, onClose: () -> Unit) {
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        "%d:%05.2f".format(java.util.Locale.ROOT, line.time / 60000, (line.time % 60000) / 1000f),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                    listOf(-100L to "−0.1", 100L to "+0.1").forEach { (delta, label) ->
-                                        FilledTonalButton(
-                                            shapes = ButtonDefaults.shapes(),
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
-                                            onClick = { lines[i] = lines[i].shifted(delta); changed = true },
-                                        ) { Text(label) }
-                                    }
+                                    FilledTonalButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = { timing = i },
+                                    ) { Text(formatStamp(line.time)) }
+                                    Spacer(Modifier.weight(1f))
+                                    FilledTonalIconButton(
+                                        shapes = IconButtonDefaults.shapes(),
+                                        enabled = texts[i].isNotBlank(),
+                                        onClick = {
+                                            // Words follow the text as typed so far.
+                                            lines[i] = lines[i].withText(texts[i])
+                                            texts[i] = lines[i].text
+                                            wording = i
+                                        },
+                                    ) { Icon(Icons.Rounded.Timer, tr("Time per word")) }
                                     FilledTonalIconButton(
                                         shapes = IconButtonDefaults.shapes(),
                                         enabled = live,
@@ -162,6 +170,22 @@ fun LyricsEditor(song: Song, lyrics: Lyrics, onClose: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+    timing?.let { i ->
+        LineTimeDialog(lines[i].time, now, onDismiss = { timing = null }) { time ->
+            if (time != lines[i].time) {
+                lines[i] = lines[i].shifted(time - lines[i].time)
+                changed = true
+            }
+            timing = null
+        }
+    }
+    wording?.let { i ->
+        WordTimingDialog(lines[i], lines.getOrNull(i + 1)?.time, now, onDismiss = { wording = null }) { line ->
+            lines[i] = line
+            changed = true
+            wording = null
         }
     }
     if (confirmDiscard) {

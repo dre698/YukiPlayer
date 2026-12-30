@@ -59,18 +59,18 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
             // Saved lyrics short-circuit only while they rank first; lower down they join the race below.
             val order = LyricsSourceCatalog.normalize(settings.lyricsSourceOrder.flow.value)
             if (order.first() == LyricsSourceCatalog.SAVED) {
-                readStored(manualDir, song, "Saved file")?.let { return@withContext LyricsUi.Ready(it) }
+                readStored(manualDir, song)?.let { return@withContext LyricsUi.Ready(it) }
             }
             // A memoized previous fetch always short-circuits; it already reflects whatever the
             // priority order produced the last time this song was resolved. Reordering the
             // settings, or dropping a new sidecar file next to the song, applies on the next
             // actual resolution (a refetch, or after clearing the lyrics cache).
-            readStored(cacheDir, song, null)?.let { return@withContext LyricsUi.Ready(it) }
+            readStored(cacheDir, song)?.let { return@withContext LyricsUi.Ready(it) }
             if (negativeFresh(song)) return@withContext LyricsUi.NotFound
             if (!settings.fetchOnline.flow.value) {
                 for (id in order) {
                     val offline = when (id) {
-                        LyricsSourceCatalog.SAVED -> readStored(manualDir, song, "Saved file")
+                        LyricsSourceCatalog.SAVED -> readStored(manualDir, song)
                         LyricsSourceCatalog.LOCAL -> readSidecar(song)
                         else -> null
                     }
@@ -92,6 +92,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         if (lyrics == null) return@withContext null
         deleteStored(manualDir, song)
         File(manualDir, "${song.id}.${if (isTtml) "ttml" else "lrc"}").writeText(text)
+        setOrigin(manualDir, song, "Chosen file")
         // Drop the older fetch so the saved file takes part in the next resolution whatever its rank.
         deleteStored(cacheDir, song)
         File(cacheDir, "${song.id}.none").delete()
@@ -101,12 +102,18 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
     /** Stores lyrics edited in the app. Files next to the song are not touched. */
     suspend fun saveEdited(song: Song, lines: List<LyricLine>, synced: Boolean): Boolean = withContext(Dispatchers.IO) {
         val (ext, text) = serializeLyrics(lines, synced)
+        val savedFirst = LyricsSourceCatalog.normalize(settings.lyricsSourceOrder.flow.value).first() == LyricsSourceCatalog.SAVED
+        // Read before the old files go: an edit keeps the source of what was on screen.
+        val from = (if (savedFirst) listOf(manualDir, cacheDir) else listOf(cacheDir, manualDir))
+            .firstOrNull { hasStored(it, song) }?.let { origin(it, song) }
         runCatching {
             deleteStored(manualDir, song)
             File(manualDir, "${song.id}.$ext").writeText(text)
+            setOrigin(manualDir, song, from)
             // Also as the cached result, so the edit shows even when saved files don't rank first.
             deleteStored(cacheDir, song)
             File(cacheDir, "${song.id}.$ext").writeText(text)
+            setOrigin(cacheDir, song, from)
             File(cacheDir, "${song.id}.none").delete()
         }.isSuccess
     }
@@ -139,6 +146,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
                 if (parsed == null) continue
                 val saved = runCatching { File(manualDir, "${song.id}.$ext").writeText(text) }.isSuccess
                 if (!saved) return false
+                setOrigin(manualDir, song, "Local file")
                 File(cacheDir, "${song.id}.none").delete()
                 return true
             }
@@ -189,6 +197,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
             val f = File(cacheDir, "${song.id}.$ext")
             if (!f.isFile) continue
             deleteStored(manualDir, song)
+            setOrigin(manualDir, song, origin(cacheDir, song))
             return@withContext runCatching { f.copyTo(File(manualDir, f.name), overwrite = true); true }.getOrDefault(false)
         }
         File(manualDir, "${song.id}.ttml").isFile || File(manualDir, "${song.id}.lrc").isFile || File(manualDir, "${song.id}.txt").isFile
@@ -413,16 +422,21 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
 
     // ---- local sources -----------------------------------------------------------------
 
-    private fun readStored(dir: File, song: Song, provider: String?): Lyrics? {
+    /** Where the stored lyrics in [dir] first came from, kept in a small .src file beside them. */
+    private fun origin(dir: File, song: Song): String? =
+        runCatching { File(dir, "${song.id}.src").readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    private fun setOrigin(dir: File, song: Song, value: String?) {
+        if (value != null) runCatching { File(dir, "${song.id}.src").writeText(value) }
+    }
+
+    private fun readStored(dir: File, song: Song): Lyrics? {
         for (ext in EXTS) {
             val f = File(dir, "${song.id}.$ext")
             if (!f.isFile) continue
             val text = runCatching { f.readText() }.getOrNull() ?: continue
-            val label = provider ?: when (ext) {
-                "ttml" -> "TTML · cached"
-                "lrc" -> "LRC · cached"
-                else -> "Plain · cached"
-            }
+            val kind = if (dir == manualDir) "Saved file" else "Cached"
+            val label = origin(dir, song)?.let { "$kind · $it" } ?: kind
             val parsed = when (ext) {
                 "ttml" -> TtmlParser.parse(text, label)
                 "lrc" -> LrcParser.parse(text, label)
@@ -448,6 +462,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
 
     private fun deleteStored(dir: File, song: Song) {
         for (ext in EXTS) File(dir, "${song.id}.$ext").delete()
+        File(dir, "${song.id}.src").delete()
     }
 
     private fun negativeFresh(song: Song): Boolean {
@@ -455,10 +470,11 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         return f.isFile && System.currentTimeMillis() - f.lastModified() < NEGATIVE_TTL_MS
     }
 
-    private fun store(song: Song, ext: String, text: String) {
+    private fun store(song: Song, ext: String, text: String, from: String) {
         deleteStored(cacheDir, song)
         File(cacheDir, "${song.id}.none").delete()
         runCatching { File(cacheDir, "${song.id}.$ext").writeText(text) }
+        setOrigin(cacheDir, song, from.takeIf { it.isNotEmpty() })
     }
 
     // ---- online ------------------------------------------------------------------------
@@ -471,7 +487,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
      */
     private fun raceSources(song: Song, order: List<String>, includeTtml: Boolean, onlineOk: Boolean, includeSaved: Boolean): List<Source> {
         val local = Source("Local file", false) { _ -> readSidecar(song)?.let { Found(it, null, null) } }
-        val saved = Source("Saved file", false) { _ -> readStored(manualDir, song, "Saved file")?.let { Found(it, null, null) } }
+        val saved = Source("Saved file", false) { _ -> readStored(manualDir, song)?.let { Found(it, null, null) } }
         val all = sources.byId() + (LyricsSourceCatalog.LOCAL to local) + (LyricsSourceCatalog.SAVED to saved)
         val ids = LyricsSourceCatalog.normalize(order)
             .filter { includeTtml || it !in LyricsSourceCatalog.TTML_IDS }
@@ -530,7 +546,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
             (if (wordFirst) pool.firstOrNull { it.lyrics.wordSynced } else null) ?: pool.firstOrNull()
         val best = pick(clean) ?: pick(usable)
         if (best != null) {
-            if (best.ext != null && best.raw != null) store(song, best.ext, best.raw)
+            if (best.ext != null && best.raw != null) store(song, best.ext, best.raw, best.lyrics.provider)
             return LyricsUi.Ready(best.lyrics)
         }
         if (failed) return LyricsUi.Error

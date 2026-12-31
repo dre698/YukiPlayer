@@ -335,6 +335,8 @@ private class WrappingNextPlayer(private val exo: ExoPlayer) : ForwardingPlayer(
     fun setMuted(muted: Boolean) {
         output = if (muted) 0f else 1f
         exo.volume = userVolume * fade * output
+        // A browser on this phone takes audio focus when it starts; the muted player must not pause for it.
+        exo.setAudioAttributes(exo.audioAttributes, !muted)
     }
 
     override fun getVolume(): Float = userVolume

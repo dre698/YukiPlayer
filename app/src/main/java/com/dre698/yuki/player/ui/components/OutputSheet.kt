@@ -3,7 +3,13 @@ package com.dre698.yuki.player.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.dre698.yuki.player.playback.PhoneLink
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +64,24 @@ fun OutputSheet(onDismiss: () -> Unit) {
         else if (!StreamServer.start()) Toast.makeText(context, tr("Connect to Wi-Fi first"), Toast.LENGTH_SHORT).show()
     }
 
+    val receiving by PhoneLink.receiving.collectAsStateWithLifecycle()
+    val joined by PhoneLink.joined.collectAsStateWithLifecycle()
+    val phones by PhoneLink.phones.collectAsStateWithLifecycle()
+    // Android 17 asks before an app may talk to the local network; search again once it is allowed.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            PhoneLink.stopDiscovery(context)
+            PhoneLink.startDiscovery(context)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 37) permission.launch("android.permission.ACCESS_LOCAL_NETWORK")
+    }
+    DisposableEffect(Unit) {
+        PhoneLink.startDiscovery(context)
+        onDispose { PhoneLink.stopDiscovery(context) }
+    }
+
     PredictiveBottomSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp)) {
             Surface(
@@ -94,6 +118,41 @@ fun OutputSheet(onDismiss: () -> Unit) {
                             }) { Icon(Icons.Rounded.ContentCopy, tr("Copy address")) }
                         }
                         Text("PIN ${server.pin}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Row(Modifier.padding(horizontal = 12.dp).padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(tr("Receive from other phones"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        joined?.let { "${tr("Playing from")} $it" } ?: tr("Lets Yuki Player on the same Wi-Fi play through this phone"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                ExpressiveSwitch(receiving) { on ->
+                    if (on) PhoneLink.startReceiving(context) else PhoneLink.stopReceiving(context)
+                }
+            }
+
+            if (phones.isNotEmpty()) {
+                Text(
+                    tr("Nearby phones"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primary,
+                    modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 8.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    phones.forEachIndexed { i, phone ->
+                        Target(Icons.Rounded.Smartphone, phone.name, false, i, phones.size) {
+                            if (info == null) toggle()
+                            StreamServer.info.value?.let { server ->
+                                PhoneLink.invite(phone, server.pin) {
+                                    Toast.makeText(context, tr("Couldn't reach that phone"), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
                     }
                 }
             }

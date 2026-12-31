@@ -82,7 +82,10 @@ object StreamServer {
         val current = remoteState.value
         if (current.devices.any { it.id == id }) return
         val system = listOf("Android", "iPhone", "iPad", "Windows", "Mac", "Linux").firstOrNull { it in agent } ?: "Browser"
-        remoteState.value = current.copy(devices = current.devices + Device(id, "$system (${id.take(3)})"))
+        // Another phone running the app says its model; a browser only has its system.
+        val model = agent.substringAfter("YukiPhone/", "").trim()
+        val name = if (model.isEmpty()) "$system (${id.take(3)})" else "Android (${Uri.decode(model.replace('+', ' '))})"
+        remoteState.value = current.copy(devices = current.devices + Device(id, name))
     }
 
     fun attach(context: Context, player: Player, source: DataSource.Factory, mute: (Boolean) -> Unit) {

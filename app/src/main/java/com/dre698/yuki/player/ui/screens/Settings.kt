@@ -2,6 +2,7 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.playback.StreamServer
 import com.dre698.yuki.player.YukiApp
 import com.dre698.yuki.player.playback.StreamCache
 import androidx.compose.material.icons.rounded.Storage
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -767,6 +769,9 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
     val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         unrestricted = isIgnoringBatteryOptimizations(context)
         if (unrestricted) Toast.makeText(context, tr("Battery optimization disabled"), Toast.LENGTH_SHORT).show()
+    }
+    Section(tr("PC streaming")) {
+        PcStreamRow()
     }
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
@@ -1705,6 +1710,20 @@ private fun SwitchRow(title: String, subtitle: String, pref: BoolPref, icon: Ima
 
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
     (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
+
+@Composable
+private fun PcStreamRow() {
+    val context = LocalContext.current
+    val info by StreamServer.info.collectAsStateWithLifecycle()
+    val toggle: () -> Unit = {
+        if (info != null) StreamServer.stop()
+        else if (!StreamServer.start()) Toast.makeText(context, tr("Connect to Wi-Fi first"), Toast.LENGTH_SHORT).show()
+    }
+    val subtitle = info?.let { "${it.url}\nPIN ${it.pin}" } ?: tr("Play on a PC browser over the same Wi-Fi")
+    RowFrame(Icons.Rounded.Cast, tr("Stream to PC"), subtitle, onClick = toggle) {
+        ExpressiveSwitch(info != null) { toggle() }
+    }
+}
 
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: ImageVector? = null, destructive: Boolean = false, onClick: () -> Unit) {

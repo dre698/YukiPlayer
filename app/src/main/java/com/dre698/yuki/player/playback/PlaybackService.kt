@@ -292,6 +292,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
         ).build()
+        StreamServer.attach(this, wrapped, wrapped::setMuted)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -305,6 +306,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        StreamServer.detach()
         deviceCallback?.let { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) }
         deviceCallback = null
         scope.cancel()
@@ -327,18 +329,25 @@ private class WrappingNextPlayer(private val exo: ExoPlayer) : ForwardingPlayer(
     /** The volume asked for (sleep timer fade, controllers); the song fade is multiplied on top of it. */
     private var userVolume = 1f
     private var fade = 1f
+    private var output = 1f
+
+    /** Silences the phone while a browser plays the song, without touching [userVolume]. */
+    fun setMuted(muted: Boolean) {
+        output = if (muted) 0f else 1f
+        exo.volume = userVolume * fade * output
+    }
 
     override fun getVolume(): Float = userVolume
 
     override fun setVolume(volume: Float) {
         userVolume = volume
-        exo.volume = userVolume * fade
+        exo.volume = userVolume * fade * output
     }
 
     fun setFade(value: Float) {
         if (value == fade) return
         fade = value
-        exo.volume = userVolume * fade
+        exo.volume = userVolume * fade * output
     }
 
     /** Ramps in over the first [fadeMs] of a song and out over the last [fadeMs]; short songs are left alone. */

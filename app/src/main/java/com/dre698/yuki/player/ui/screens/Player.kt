@@ -2,6 +2,9 @@
 
 package com.dre698.yuki.player.ui.screens
 
+import com.dre698.yuki.player.ui.components.OutputSheet
+import com.dre698.yuki.player.playback.StreamServer
+import androidx.compose.material.icons.rounded.Devices
 import com.dre698.yuki.player.ui.components.LocalLyricsExiting
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.boundsInRoot
@@ -352,6 +355,8 @@ fun FullPlayer(
     DisposableEffect(Unit) { onDispose { onLyricsOpenChange(false) } }
     var showArtists by remember { mutableStateOf(false) }
     var showPlayback by remember { mutableStateOf(false) }
+    var showOutput by remember { mutableStateOf(false) }
+    val remote by StreamServer.remote.collectAsStateWithLifecycle()
     val speedNow by controller.speed.collectAsStateWithLifecycle()
     val sleepAt by controller.sleepEndsAt.collectAsStateWithLifecycle()
     val sleepSong by controller.sleepAfterSong.collectAsStateWithLifecycle()
@@ -592,6 +597,19 @@ fun FullPlayer(
                     }
                     val tuned = speedNow != 1f || sleepAt != null || sleepSong
                     MorphIconButton(
+                        onClick = { showOutput = true },
+                        modifier = Modifier.lyricsLeave(lyricsP, 0.35f, dy = (-48).dp),
+                        container = if (remote.output != null) scheme.secondary else scheme.onPrimary,
+                        content = if (remote.output != null) scheme.onSecondary else scheme.primary,
+                        width = 48.dp,
+                        height = 48.dp,
+                        restCornerStart = 24.dp,
+                        restCornerEnd = 3.dp,
+                    ) {
+                        Icon(Icons.Rounded.Devices, tr("Output device"))
+                    }
+                    Spacer(Modifier.width(2.dp))
+                    MorphIconButton(
                         onClick = { showPlayback = true },
                         modifier = Modifier.lyricsLeave(lyricsP, 0.35f, dy = (-48).dp),
                         container = if (tuned) scheme.secondary else scheme.onPrimary,
@@ -599,7 +617,7 @@ fun FullPlayer(
                         width = 56.dp,
                         height = 48.dp,
                         // The two buttons read as one pair: round outer ends, almost square where they meet.
-                        restCornerStart = 24.dp,
+                        restCornerStart = 3.dp,
                         restCornerEnd = 3.dp,
                     ) {
                         Icon(Icons.Rounded.Tune, tr("Playback"))
@@ -773,6 +791,7 @@ fun FullPlayer(
         AlbumTheme(song) { QueueSheet(queue, onSongInfo) }
     }
     if (showPlayback) PlaybackSheet(onDismiss = { showPlayback = false })
+    if (showOutput) OutputSheet(onDismiss = { showOutput = false })
     if (showArtists) {
         ArtistPickerSheet(
             artists = song?.artists.orEmpty(),

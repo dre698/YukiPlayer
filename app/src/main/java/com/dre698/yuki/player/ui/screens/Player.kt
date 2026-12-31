@@ -614,16 +614,16 @@ fun FullPlayer(
                         modifier = Modifier.lyricsLeave(lyricsP, 0.35f, dy = (-48).dp),
                         container = if (tuned) scheme.secondary else scheme.onPrimary,
                         content = if (tuned) scheme.onSecondary else scheme.primary,
-                        width = 56.dp,
+                        width = 48.dp,
                         height = 48.dp,
-                        // The two buttons read as one pair: round outer ends, almost square where they meet.
+                        // The three buttons read as one group: same size and gap, round outer ends.
                         restCornerStart = 3.dp,
                         restCornerEnd = 3.dp,
                     ) {
                         Icon(Icons.Rounded.Tune, tr("Playback"))
                     }
-                    Spacer(Modifier.width(6.dp))
-                    MorphIconButton(onClick = { queue.animateTo(1f) }, container = scheme.onPrimary, content = scheme.primary, width = 56.dp, height = 48.dp, restCornerStart = 3.dp, restCornerEnd = 24.dp, modifier = Modifier.lyricsLeave(lyricsP, 0.35f, dy = (-48).dp)) {
+                    Spacer(Modifier.width(2.dp))
+                    MorphIconButton(onClick = { queue.animateTo(1f) }, container = scheme.onPrimary, content = scheme.primary, width = 48.dp, height = 48.dp, restCornerStart = 3.dp, restCornerEnd = 24.dp, modifier = Modifier.lyricsLeave(lyricsP, 0.35f, dy = (-48).dp)) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, tr("Queue"))
                     }
                 }

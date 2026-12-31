@@ -292,7 +292,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
         ).build()
-        StreamServer.attach(this, wrapped, wrapped::setMuted)
+        StreamServer.attach(this, wrapped, dataSource, wrapped::setMuted)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session

@@ -770,8 +770,8 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
         unrestricted = isIgnoringBatteryOptimizations(context)
         if (unrestricted) Toast.makeText(context, tr("Battery optimization disabled"), Toast.LENGTH_SHORT).show()
     }
-    Section(tr("PC streaming")) {
-        PcStreamRow()
+    Section(tr("Casting")) {
+        CastRow()
     }
     Section(tr("Output")) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
@@ -1712,15 +1712,15 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
     (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
 
 @Composable
-private fun PcStreamRow() {
+private fun CastRow() {
     val context = LocalContext.current
     val info by StreamServer.info.collectAsStateWithLifecycle()
     val toggle: () -> Unit = {
         if (info != null) StreamServer.stop()
         else if (!StreamServer.start()) Toast.makeText(context, tr("Connect to Wi-Fi first"), Toast.LENGTH_SHORT).show()
     }
-    val subtitle = info?.let { "${it.url}\nPIN ${it.pin}" } ?: tr("Play on a PC browser over the same Wi-Fi")
-    RowFrame(Icons.Rounded.Cast, tr("Stream to PC"), subtitle, onClick = toggle) {
+    val subtitle = info?.let { "${it.url}\nPIN ${it.pin}" } ?: tr("Play on any browser on the same Wi-Fi")
+    RowFrame(Icons.Rounded.Cast, tr("Cast"), subtitle, onClick = toggle) {
         ExpressiveSwitch(info != null) { toggle() }
     }
 }

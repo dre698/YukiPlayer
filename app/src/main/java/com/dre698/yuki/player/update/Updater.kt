@@ -52,7 +52,7 @@ sealed interface UpdateState {
  *
  * Tags get pushed again for the same version, so "newer" is decided by the version code (commit
  * count) in the APK name, never by the tag name. The commit list compares the commit the installed
- * build was made from (BuildConfig.GIT_SHA) with whatever the latest tag points to now.
+ * build was made from (BuildConfig.GIT_SHA) with the commit the latest release was built from.
  */
 class Updater(private val app: YukiApp) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -185,13 +185,16 @@ class Updater(private val app: YukiApp) {
         }
         val found = best ?: return null
         if (found.versionCode <= BuildConfig.VERSION_CODE || found.url.isBlank()) return null
-        val (commits, total) = runCatching { fetchCommits(tag) }.getOrDefault(emptyList<CommitItem>() to 0)
+        // The tag moves as soon as it is pushed again, while the release keeps the old APK until the new
+        // build is done; the release's target is the commit that APK was built from.
+        val head = release.optString("target_commitish").takeIf { COMMIT_SHA.matches(it) } ?: tag
+        val (commits, total) = runCatching { fetchCommits(head) }.getOrDefault(emptyList<CommitItem>() to 0)
         return found.copy(commits = commits, totalCommits = total)
     }
 
-    private fun fetchCommits(tag: String): Pair<List<CommitItem>, Int> {
+    private fun fetchCommits(head: String): Pair<List<CommitItem>, Int> {
         val base = BuildConfig.GIT_SHA.ifEmpty { BuildConfig.VERSION_NAME }
-        val json = JSONObject(httpGet("$API/compare/${enc(base)}...${enc(tag)}"))
+        val json = JSONObject(httpGet("$API/compare/${enc(base)}...${enc(head)}"))
         val arr = json.optJSONArray("commits") ?: return emptyList<CommitItem>() to 0
         val list = ArrayList<CommitItem>()
         for (i in 0 until arr.length()) {
@@ -260,6 +263,7 @@ class Updater(private val app: YukiApp) {
 
     private companion object {
         const val API = "https://api.github.com/repos/dre698/YukiPlayer"
+        val COMMIT_SHA = Regex("[0-9a-f]{40}")
         val APK_NAME = Regex("""^YukiPlayer-(.+)-(\d+)\.apk$""")
     }
 }

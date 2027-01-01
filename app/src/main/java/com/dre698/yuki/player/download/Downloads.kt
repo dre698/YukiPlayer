@@ -18,6 +18,7 @@ import com.dre698.yuki.player.data.DownloadStore
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.yt.StreamResolver
+import com.dre698.yuki.player.yt.remoteSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,8 @@ import java.util.concurrent.CountDownLatch
 class Downloads(
     private val context: Context,
     private val store: DownloadStore,
+    /** The album name and cover of a song that was listed without them, or null when it is on no album. */
+    private val findAlbum: suspend (Song) -> Pair<String, String?>?,
     /** Called after a file is saved, so the library is scanned again and shows it. */
     private val onSaved: () -> Unit,
 ) {
@@ -86,9 +89,42 @@ class Downloads(
         return exists
     }
 
-    private fun process(song: Song) {
+    /** Looks up the album and cover of earlier downloads that were saved without one. */
+    fun repairAlbums() {
+        scope.launch {
+            var changed = false
+            for (m in store.all()) {
+                if (hasAlbum(m.album)) continue
+                val song = remoteSong(m.videoId, m.title, m.artists, NO_ALBUM, m.durationMs, m.artUrl)
+                val found = lookup(song) ?: continue
+                // The file may have been removed from the list while the lookup ran.
+                if (store.meta(m.mediaId) == null) continue
+                store.add(
+                    DownloadMeta(m.videoId, m.mediaId, m.title, m.artist, m.artists, found.first, found.second ?: m.artUrl, m.durationMs),
+                )
+                changed = true
+            }
+            if (changed) onSaved()
+        }
+    }
+
+    private fun hasAlbum(album: String) = album.isNotBlank() && album != NO_ALBUM && album != "Unknown album"
+
+    private suspend fun lookup(song: Song): Pair<String, String?>? = try {
+        findAlbum(song)?.takeIf { hasAlbum(it.first) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "no album for ${song.videoId}", e)
+        null
+    }
+
+    private suspend fun process(song: Song) {
         try {
-            val meta = download(song)
+            // Home cards and mixes list songs without an album, and often with a video thumbnail as cover.
+            val found = if (hasAlbum(song.album)) null else lookup(song)
+            val full = if (found == null) song else song.copy(album = found.first, artUrl = found.second ?: song.artUrl)
+            val meta = download(full)
             store.add(meta)
             toast(tr("Downloaded") + ": " + song.title)
             onSaved()
@@ -131,7 +167,7 @@ class Downloads(
             title = song.title,
             artist = song.artist,
             artists = song.artists,
-            album = song.album.takeUnless { it.isBlank() || it == "Unknown album" } ?: "",
+            album = if (hasAlbum(song.album)) song.album else "",
             artUrl = song.artUrl,
             durationMs = song.durationMs,
         )
@@ -233,6 +269,8 @@ class Downloads(
 
     private companion object {
         const val TAG = "Downloads"
+        /** What the YouTube Music parser puts in place of a missing album. */
+        const val NO_ALBUM = "YouTube Music"
         const val CHUNK = 4L * 1024 * 1024
     }
 }

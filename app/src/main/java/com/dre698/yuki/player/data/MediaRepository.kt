@@ -140,12 +140,16 @@ class MediaRepository(
                 )
                 // Downloaded files carry no tags or cover: use what YouTube Music said about them.
                 downloads.meta(id)?.let { m ->
+                    // "YouTube Music" only stands for a missing album; grouping by it gave every such song one cover.
+                    val album = m.album.takeUnless { it == "YouTube Music" }.orEmpty()
+                    // The artist keeps same-named albums apart.
+                    val albumKey = if (album.isEmpty()) m.videoId else "$album\u0000${m.artists.firstOrNull() ?: m.artist}"
                     song = song.copy(
                         title = m.title,
                         artist = m.artist,
                         artists = m.artists.ifEmpty { artistsOf(m.artist, m.title) },
-                        album = m.album.ifEmpty { m.title },
-                        albumId = DOWNLOAD_ALBUM_BASE + (kotlin.math.abs((m.album.ifEmpty { m.videoId }).hashCode().toLong())),
+                        album = album.ifEmpty { m.title },
+                        albumId = DOWNLOAD_ALBUM_BASE + kotlin.math.abs(albumKey.hashCode().toLong()),
                         artUrl = m.artUrl,
                         durationMs = if (song.durationMs > 0) song.durationMs else m.durationMs,
                     )

@@ -77,13 +77,21 @@ class YukiApp : Application() {
         updater = com.dre698.yuki.player.update.Updater(this)
         val downloadStore = DownloadStore(this)
         repo = MediaRepository(this, settings, downloadStore)
-        downloads = Downloads(this, downloadStore) { scope.launch { reloadLibrary() } }
+        downloads = Downloads(
+            context = this,
+            store = downloadStore,
+            findAlbum = { song ->
+                yt.albumOf(song)?.let { (id, title) -> title to runCatching { yt.albumCover(id) }.getOrNull() }
+            },
+            onSaved = { scope.launch { reloadLibrary() } },
+        )
         controller = PlayerController(this, scope)
         playlists = PlaylistStore(this)
         lyrics = LyricsHolder(this, scope, settings)
         yt = YtRepo(this, controller)
         controller.addToLibrary(yt.remote.all())
         history = PlayHistory(this)
+        downloads.repairAlbums()
         scope.launch {
             combine(controller.currentSong, controller.isPlaying) { song, playing -> if (playing) song?.id else null }
                 .filterNotNull()

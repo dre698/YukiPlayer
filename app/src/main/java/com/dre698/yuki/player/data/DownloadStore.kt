@@ -50,6 +50,8 @@ class DownloadStore(context: Context) {
 
     @Synchronized fun ids(): List<Long> = byMedia.keys.toList()
 
+    @Synchronized fun all(): List<DownloadMeta> = byMedia.values.toList()
+
     @Synchronized fun add(m: DownloadMeta) {
         byMedia[m.mediaId] = m
         save()

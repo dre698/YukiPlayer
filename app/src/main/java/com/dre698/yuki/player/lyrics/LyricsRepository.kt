@@ -6,6 +6,7 @@ import android.os.Environment
 import android.os.SystemClock
 import com.dre698.yuki.player.data.AppSettings
 import com.dre698.yuki.player.data.Song
+import com.dre698.yuki.player.yuki
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -497,7 +498,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
     }
 
     private suspend fun fetchOnline(song: Song, includeSaved: Boolean = true): LyricsUi {
-        val q = queryFor(song)
+        val q = withAlbum(song, queryFor(song))
         val avoidCensored = settings.avoidCensored.flow.value
         sources.avoidCensored = avoidCensored
         val wordFirst = settings.preferTtml.flow.value
@@ -579,6 +580,22 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         return lyrics.lines.last().time / 1000 <= q.durationSec + LATE_LYRICS_SECONDS
     }
 
+    /**
+     * Streamed songs are often listed without their album, and some providers only find a song when
+     * the album is named, so ask YouTube Music for it first.
+     */
+    private suspend fun withAlbum(song: Song, q: Query): Query {
+        if (q.album.isNotEmpty() || song.videoId == null || !settings.fetchOnline.flow.value) return q
+        val album = try {
+            withTimeoutOrNull(ALBUM_TIMEOUT_MS) { context.yuki.yt.albumOf(song)?.second }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return if (album.isNullOrBlank() || album == NO_ALBUM) q else Query(q.artist, q.title, album, q.durationSec)
+    }
+
     private fun queryFor(song: Song): Query {
         var artist = song.artist.takeUnless { it == "Unknown artist" }.orEmpty().trim()
         var title = song.title.replace(AUDIO_EXT, "").replace('_', ' ').trim()
@@ -590,7 +607,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
             }
         }
         title = title.replace(DECORATION, "").trim()
-        val album = song.album.takeUnless { it == "Unknown album" }.orEmpty()
+        val album = song.album.takeUnless { it == "Unknown album" || it == NO_ALBUM }.orEmpty()
         return Query(artist, title, album, (song.durationMs / 1000).toInt())
     }
 
@@ -598,6 +615,9 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         private val EXTS = listOf("ttml", "lrc", "txt")
         private const val LATE_LYRICS_SECONDS = 20
         private const val RESOLVE_TIMEOUT_MS = 12_000L
+        private const val ALBUM_TIMEOUT_MS = 6_000L
+        /** What the YouTube Music parser puts in place of a missing album. */
+        private const val NO_ALBUM = "YouTube Music"
         const val GOOGLE = "Google Translate"
         private const val SAME_LANGUAGE = "\u0000same"
         private const val NEGATIVE_TTL_MS = 7L * 24 * 3600 * 1000

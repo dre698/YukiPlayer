@@ -32,6 +32,9 @@ fun remoteSong(videoId: String, title: String, artists: List<String>, album: Str
     albumBrowseId = albumBrowseId,
 )
 
+/** False when the album is only the "YouTube Music" placeholder of a song listed without one. */
+fun Song.hasRealAlbum(): Boolean = album.isNotBlank() && album != "YouTube Music"
+
 /** Remote songs seen so far, so queues, playlists and the restored last queue still resolve after a restart. */
 class RemoteStore(context: Context) {
     private val file = File(context.filesDir, "remote_songs.json")
@@ -66,11 +69,19 @@ class RemoteStore(context: Context) {
     fun byVideo(videoId: String): Song? = songs[ytId(videoId)]
 
     @Synchronized
-    fun add(list: List<Song>) {
+    fun add(list: List<Song>): List<Song> {
         for (s in list) {
-            songs.remove(s.id)
-            songs[s.id] = s
+            val old = songs.remove(s.id)
+            // A card listed without album or length must not wipe what was looked up before.
+            val keepAlbum = old != null && !s.hasRealAlbum() && old.hasRealAlbum()
+            songs[s.id] = s.copy(
+                album = if (keepAlbum) old!!.album else s.album,
+                artUrl = if (keepAlbum) old!!.artUrl else s.artUrl,
+                albumBrowseId = s.albumBrowseId ?: old?.albumBrowseId,
+                durationMs = if (s.durationMs > 0) s.durationMs else old?.durationMs ?: 0L,
+            )
         }
+        val merged = list.map { songs[it.id] ?: it }
         while (songs.size > MAX) songs.remove(songs.keys.first())
         runCatching {
             val arr = JSONArray()
@@ -83,6 +94,7 @@ class RemoteStore(context: Context) {
             }
             file.writeText(arr.toString())
         }
+        return merged
     }
 
     private companion object { const val MAX = 3000 }

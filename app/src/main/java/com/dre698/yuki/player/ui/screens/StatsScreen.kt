@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.yuki
+import com.dre698.yuki.player.yt.hasRealAlbum
 import com.dre698.yuki.player.ui.components.ArtistAvatar
 import com.dre698.yuki.player.ui.components.CollapsingPage
 import java.time.LocalDate
@@ -112,7 +113,7 @@ fun StatsScreen(songs: List<Song>, currentId: Long?, actions: LibraryActions, bo
     val allTopAlbums = remember(known) {
         val map = LinkedHashMap<String, Acc>()
         for ((s, c, ms) in known) {
-            if (s.album.isBlank()) continue
+            if (!s.hasRealAlbum()) continue
             val a = map.getOrPut(s.album) { Acc() }
             a.plays += c
             a.ms += ms

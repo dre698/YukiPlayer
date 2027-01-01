@@ -3,6 +3,7 @@ package com.dre698.yuki.player.yt
 import android.content.Context
 import com.dre698.yuki.player.data.Song
 import com.dre698.yuki.player.playback.PlayerController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +21,41 @@ class YtRepo(context: Context, private val controller: PlayerController) {
     }
 
     private fun register(list: List<Song>): List<Song> {
-        remote.add(list)
-        controller.addToLibrary(list)
-        return list
+        val merged = remote.add(list)
+        controller.addToLibrary(merged)
+        return merged
+    }
+
+    /** Songs looked up since the app started, so ones that are on no album aren't asked for again. */
+    private val lookedUp = HashSet<String>()
+
+    /**
+     * Replaces the placeholders of a song listed without album or length by what YouTube Music says
+     * about it, and stores the result. Returns the updated song, or null when nothing changed.
+     */
+    suspend fun complete(song: Song): Song? {
+        val videoId = song.videoId ?: return null
+        val known = remote.byVideo(videoId) ?: song
+        if (known.hasRealAlbum() && known.durationMs > 0) return null
+        if (!lookedUp.add(videoId)) return null
+        return try {
+            val duration = if (known.durationMs > 0) known.durationMs else client.durationOf(videoId)
+            val found = if (known.hasRealAlbum()) null else client.albumOf(known)
+            val cover = found?.let { client.album(it.first).thumb }
+            val full = known.copy(
+                album = found?.second ?: known.album,
+                albumBrowseId = found?.first ?: known.albumBrowseId,
+                artUrl = cover ?: known.artUrl,
+                durationMs = duration,
+            )
+            if (full == known) null else register(listOf(full)).first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Probably offline: try again the next time the song plays.
+            lookedUp.remove(videoId)
+            null
+        }
     }
 
     /** Feeds by chip params ("" = unfiltered), so switching tabs doesn't reload them. */

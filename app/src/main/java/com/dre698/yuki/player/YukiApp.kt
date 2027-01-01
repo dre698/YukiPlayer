@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.dre698.yuki.player.data.Song
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -65,6 +67,11 @@ class YukiApp : Application() {
     lateinit var updater: com.dre698.yuki.player.update.Updater
         private set
 
+    private suspend fun completeSong(song: Song) {
+        val full = yt.complete(song) ?: return
+        if (full.artUrl != song.artUrl) ArtCache.invalidate(this, song)
+    }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
@@ -92,6 +99,15 @@ class YukiApp : Application() {
         controller.addToLibrary(yt.remote.all())
         history = PlayHistory(this)
         downloads.repairAlbums()
+        // Streamed songs listed without album or length get the real ones: the song that plays, and once
+        // per launch the ones already in the listening history.
+        scope.launch {
+            controller.currentSong.filterNotNull().distinctUntilChangedBy { it.id }.collect { completeSong(it) }
+        }
+        scope.launch {
+            val played = history.plays.value.mapTo(HashSet()) { it.id }
+            yt.remote.all().filter { it.id in played }.forEach { completeSong(it) }
+        }
         scope.launch {
             combine(controller.currentSong, controller.isPlaying) { song, playing -> if (playing) song?.id else null }
                 .filterNotNull()

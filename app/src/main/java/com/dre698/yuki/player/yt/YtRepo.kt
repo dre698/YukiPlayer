@@ -48,6 +48,8 @@ class YtRepo(context: Context, private val controller: PlayerController) {
 
     suspend fun albumOf(song: Song): Pair<String, String>? = client.albumOf(song)
 
+    suspend fun durationOf(videoId: String): Long = client.durationOf(videoId)
+
     suspend fun albumCover(browseId: String): String? = client.album(browseId).thumb
 
     suspend fun playlists(): List<YtPlaylist> = client.libraryPlaylists()

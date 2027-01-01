@@ -81,6 +81,12 @@ class YtClient(private val auth: YtAuth) {
             .filter { withSeed || it.videoId != videoId }
     }
 
+    /** Length of a song that was listed without one (home cards), from its watch queue entry; 0 when unknown. */
+    suspend fun durationOf(videoId: String): Long = withContext(Dispatchers.IO) {
+        parsePanel(post("next", JSONObject().put("videoId", videoId).put("playlistId", "RDAMVM$videoId").put("isAudioOnly", true)))
+            .firstOrNull { it.videoId == videoId }?.durationMs ?: 0L
+    }
+
     /**
      * The album (browse id to title) of a song that was listed without one. Its watch queue entry usually
      * names it; if not, a song search for the same title and artist does. Null when it is on no album.

@@ -498,7 +498,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
     }
 
     private suspend fun fetchOnline(song: Song, includeSaved: Boolean = true): LyricsUi {
-        val q = withAlbum(song, queryFor(song))
+        val q = completed(song, queryFor(song))
         val avoidCensored = settings.avoidCensored.flow.value
         sources.avoidCensored = avoidCensored
         val wordFirst = settings.preferTtml.flow.value
@@ -581,19 +581,29 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
     }
 
     /**
-     * Streamed songs are often listed without their album, and some providers only find a song when
-     * the album is named, so ask YouTube Music for it first.
+     * Streamed songs are often listed without their album or length. Providers need the length to
+     * match a track whose artist is written in another script, so ask YouTube Music for both first.
      */
-    private suspend fun withAlbum(song: Song, q: Query): Query {
-        if (q.album.isNotEmpty() || song.videoId == null || !settings.fetchOnline.flow.value) return q
-        val album = try {
-            withTimeoutOrNull(ALBUM_TIMEOUT_MS) { context.yuki.yt.albumOf(song)?.second }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
+    private suspend fun completed(song: Song, q: Query): Query {
+        val videoId = song.videoId ?: return q
+        if (!settings.fetchOnline.flow.value) return q
+        var album = q.album
+        var seconds = q.durationSec
+        if (seconds <= 0) {
+            seconds = ask { context.yuki.yt.durationOf(videoId) }?.let { (it / 1000).toInt() } ?: 0
         }
-        return if (album.isNullOrBlank() || album == NO_ALBUM) q else Query(q.artist, q.title, album, q.durationSec)
+        if (album.isEmpty()) {
+            album = ask { context.yuki.yt.albumOf(song)?.second }?.takeUnless { it == NO_ALBUM }.orEmpty()
+        }
+        return Query(q.artist, q.title, album, seconds)
+    }
+
+    private suspend fun <T> ask(block: suspend () -> T): T? = try {
+        withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     private fun queryFor(song: Song): Query {
@@ -615,7 +625,7 @@ class LyricsRepository(private val context: Context, private val settings: AppSe
         private val EXTS = listOf("ttml", "lrc", "txt")
         private const val LATE_LYRICS_SECONDS = 20
         private const val RESOLVE_TIMEOUT_MS = 12_000L
-        private const val ALBUM_TIMEOUT_MS = 6_000L
+        private const val LOOKUP_TIMEOUT_MS = 6_000L
         /** What the YouTube Music parser puts in place of a missing album. */
         private const val NO_ALBUM = "YouTube Music"
         const val GOOGLE = "Google Translate"

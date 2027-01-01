@@ -75,8 +75,8 @@ class RemoteStore(context: Context) {
             // A card listed without album or length must not wipe what was looked up before.
             val keepAlbum = old != null && !s.hasRealAlbum() && old.hasRealAlbum()
             songs[s.id] = s.copy(
-                album = if (keepAlbum) old!!.album else s.album,
-                artUrl = if (keepAlbum) old!!.artUrl else s.artUrl,
+                album = if (keepAlbum) old.album else s.album,
+                artUrl = if (keepAlbum) old.artUrl else s.artUrl,
                 albumBrowseId = s.albumBrowseId ?: old?.albumBrowseId,
                 durationMs = if (s.durationMs > 0) s.durationMs else old?.durationMs ?: 0L,
             )

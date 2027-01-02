@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.ui.text.TextStyle
@@ -141,6 +142,7 @@ import com.dre698.yuki.player.data.TagEditor
 import com.dre698.yuki.player.data.formatTime
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.ui.screens.SongArt
+import com.dre698.yuki.player.ui.screens.VideoRequest
 import com.dre698.yuki.player.ui.screens.groupShape
 import com.dre698.yuki.player.yuki
 import kotlinx.coroutines.Dispatchers
@@ -481,6 +483,13 @@ fun SongInfoSheet(
                                                 Icons.Rounded.Download, tr("Download"), remember { MutableInteractionSource() }, onDownload,
                                             )
                                         }
+                                    }
+                                    if (song.videoId != null) {
+                                        PillButton(
+                                            Modifier.fillMaxWidth(), scheme.secondaryContainer, scheme.onSecondaryContainer,
+                                            Icons.Rounded.Movie, tr("Watch video"), remember { MutableInteractionSource() },
+                                            { onDismiss(); VideoRequest.song = song },
+                                        )
                                     }
                                     if (onRemoveFromPlaylist != null) {
                                         PillButton(

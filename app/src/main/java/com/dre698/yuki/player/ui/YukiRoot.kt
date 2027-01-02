@@ -75,6 +75,7 @@ import com.dre698.yuki.player.ui.screens.LyricsSourceOrderScreen
 import com.dre698.yuki.player.ui.screens.YtAlbumScreen
 import com.dre698.yuki.player.ui.screens.YtArtistScreen
 import com.dre698.yuki.player.ui.screens.YtPlaylistScreen
+import com.dre698.yuki.player.ui.screens.VideoPlayerHost
 import com.dre698.yuki.player.ui.screens.YtReleasesScreen
 import com.dre698.yuki.player.yt.YtKind
 import com.dre698.yuki.player.yt.YtRef
@@ -956,6 +957,8 @@ private fun MainContent() {
             },
         )
     }
+
+    VideoPlayerHost()
 
     infoTarget?.let { target ->
         val song = target.song

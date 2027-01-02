@@ -327,6 +327,8 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         play()
     }
 
+    fun pause() = withController { it.pause() }
+
     fun togglePlay() = withController { c -> if (c.isPlaying) c.pause() else c.resume() }
 
     /** The service keeps "next" available at the end of the queue; the fallback covers an old or unavailable session. */

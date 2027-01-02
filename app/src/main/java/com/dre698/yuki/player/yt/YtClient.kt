@@ -376,7 +376,7 @@ class YtClient(private val auth: YtAuth) {
             YtKind.ALBUM -> HomeItem.Collection(browseId, title, subtitle, thumb, YtKind.ALBUM)
             YtKind.ARTIST -> HomeItem.Collection(browseId, title, subtitle, thumb, YtKind.ARTIST)
             YtKind.PLAYLIST -> HomeItem.Collection(browseId.removePrefix("VL"), title, subtitle, thumb, YtKind.PLAYLIST)
-            null -> null
+            YtKind.RELEASES, null -> null
         }
     }
 

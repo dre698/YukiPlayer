@@ -26,6 +26,7 @@ object StreamResolver {
     private const val FIREFOX_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
     private val cache = ConcurrentHashMap<String, Pair<Resolved, Long>>()
     private const val UNCAPPED = Int.MAX_VALUE
+    private const val MAX_VIDEO_HEIGHT = 720
 
     /** Cache key: a capped (low quality) stream of a song is not the same stream as its best one. */
     private fun keyOf(videoId: String, maxKbps: Int, m4aOnly: Boolean = false) =
@@ -185,7 +186,57 @@ object StreamResolver {
         false
     }
 
+    /** A music video's picture and sound; [audioUrl] is null when [videoUrl] carries both. */
+    class Video(val videoUrl: String, val audioUrl: String?, val userAgent: String)
+
+    /** Blocks. H.264 up to 720p, which any phone can decode; links are looked up fresh every time. */
+    fun resolveVideo(videoId: String): Video {
+        val loggedIn = auth?.cookie?.isNotEmpty() == true
+        fun JSONObject.list(key: String): List<JSONObject> {
+            val rows = optJSONArray(key) ?: return emptyList()
+            return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.filter { it.optString("url").isNotEmpty() }
+        }
+        fun works(url: String, ua: String) = probe(Resolved(url, ua))
+        for (c in clients) {
+            if (c.useAuth && !loggedIn) continue
+            val data = runCatching { streamingData(videoId, c) }.getOrNull() ?: continue
+            val adaptive = data.list("adaptiveFormats")
+            val picture = adaptive
+                .filter { it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") }
+                .filter { it.optInt("height") <= MAX_VIDEO_HEIGHT }
+                .maxByOrNull { it.optInt("height") }?.optString("url")
+            val sound = pickFormat(adaptive.filter { it.optString("mimeType").startsWith("audio/") }, UNCAPPED)?.optString("url")
+            if (picture != null && sound != null && works(picture, c.ua) && works(sound, c.ua)) return Video(picture, sound, c.ua)
+            val both = data.list("formats").maxByOrNull { it.optInt("height") }?.optString("url")
+            if (both != null && works(both, c.ua)) return Video(both, null, c.ua)
+        }
+        init()
+        val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
+        val stream = info.videoStreams.filter { it.isUrl }
+            .sortedByDescending { it.getResolution().substringBefore('p').toIntOrNull() ?: 0 }
+            .firstOrNull { works(it.content, FIREFOX_UA) }
+            ?: throw IOException("No video stream for $videoId")
+        return Video(stream.content, null, FIREFOX_UA)
+    }
+
     private fun resolveInnerTube(videoId: String, spec: ClientSpec, maxKbps: Int, m4aOnly: Boolean): Resolved? {
+        val formats = streamingData(videoId, spec)?.optJSONArray("adaptiveFormats")
+        if (formats == null) {
+            if (lastReason.get() == null) lastReason.set("no streamingData")
+            return null
+        }
+        val audio = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
+            .filter { it.optString("mimeType").startsWith(if (m4aOnly) "audio/mp4" else "audio/") && it.optString("url").isNotEmpty() }
+        val best = pickFormat(audio, maxKbps)
+        if (best == null) {
+            lastReason.set("no direct audio url (ciphered)")
+            return null
+        }
+        return Resolved(best.optString("url"), spec.ua, formatOf(best))
+    }
+
+    /** The player response's stream list as [spec] gets it; null when refused, with the reason in [lastReason]. */
+    private fun streamingData(videoId: String, spec: ClientSpec): JSONObject? {
         val client = JSONObject()
             .put("clientName", spec.name)
             .put("clientVersion", spec.version)
@@ -232,19 +283,7 @@ object StreamResolver {
                 lastReason.set("${status?.optString("status")} ${status?.optString("reason")}")
                 return null
             }
-            val formats = root.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
-            if (formats == null) {
-                lastReason.set("no streamingData")
-                return null
-            }
-            val audio = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
-                .filter { it.optString("mimeType").startsWith(if (m4aOnly) "audio/mp4" else "audio/") && it.optString("url").isNotEmpty() }
-            val best = pickFormat(audio, maxKbps)
-            if (best == null) {
-                lastReason.set("no direct audio url (ciphered)")
-                return null
-            }
-            return Resolved(best.optString("url"), spec.ua, formatOf(best))
+            return root.optJSONObject("streamingData")
         } finally {
             c.disconnect()
         }

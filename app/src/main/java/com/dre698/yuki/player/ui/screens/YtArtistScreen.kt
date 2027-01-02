@@ -177,16 +177,20 @@ fun YtArtistScreen(
             }
         }
         artist.sections.forEachIndexed { i, section ->
+            // The shelf of music videos: its cards open the picture too.
+            val videos = section.title == "Videos"
             item(key = "t$i") {
-                // Only the shelves of albums and singles have a full list this app can show.
-                val more = section.more?.takeIf {
-                    section.items.all { item -> item is HomeItem.Collection && item.kind == YtKind.ALBUM }
-                }
-                SectionHeader(section.title, if (more != null) tr("See all") else null) {
-                    if (more != null) {
-                        onOpen(YtRef(YtKind.RELEASES, more.browseId, "${artist.name} · ${section.title}", more.params))
+                // Albums and singles open as a grid of covers, videos as the playlist behind the shelf.
+                val ref = section.more?.let { more ->
+                    val title = "${artist.name} · ${section.title}"
+                    when {
+                        section.items.all { it is HomeItem.Collection && it.kind == YtKind.ALBUM } ->
+                            YtRef(YtKind.RELEASES, more.browseId, title, more.params)
+                        videos && more.browseId.startsWith("VL") -> YtRef(YtKind.PLAYLIST, more.browseId.removePrefix("VL"), title)
+                        else -> null
                     }
                 }
+                SectionHeader(section.title, if (ref != null) tr("See all") else null) { ref?.let(onOpen) }
             }
             item(key = "s$i") {
                 Spacer(Modifier.size(8.dp))
@@ -195,7 +199,8 @@ fun YtArtistScreen(
                     HomeItemCard(
                         entry,
                         onPlay = { song ->
-                            actions.onPlay(tracks, tracks.indexOf(song).coerceAtLeast(0))
+                            if (videos) VideoRequest.song = song
+                            else actions.onPlay(tracks, tracks.indexOf(song).coerceAtLeast(0))
                         },
                         onOpen = onOpen,
                     )

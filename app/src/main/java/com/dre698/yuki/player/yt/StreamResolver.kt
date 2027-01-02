@@ -56,9 +56,24 @@ object StreamResolver {
         val extra: JSONObject.() -> Unit,
         val embed: Boolean = false,
         val useAuth: Boolean = false,
+        /** Talks to the API host the native apps use, with a visitor id issued to this very client. */
+        val gapis: Boolean = false,
     )
 
+    private const val VISIONOS_VERSION = "1.04"
+    private const val VISIONOS_DEVICE = "RealityDevice17,1"
+
     private val clients = listOf(
+        // Same request NewPipeExtractor makes: direct links without a PO token, sound and picture.
+        ClientSpec(
+            "VISIONOS", "101", VISIONOS_VERSION,
+            "com.google.visionos.youtube/$VISIONOS_VERSION($VISIONOS_DEVICE; U; CPU visionOS 26_6_0 like Mac OS X; US)",
+            {
+                put("clientScreen", "WATCH"); put("platform", "MOBILE"); put("deviceMake", "Apple")
+                put("deviceModel", VISIONOS_DEVICE); put("osName", "visionOS"); put("osVersion", "26.6.0.23O770")
+            },
+            gapis = true,
+        ),
         // Only client that still accepts the signed-in account without a PO token; skipped when logged out.
         ClientSpec(
             "TVHTML5", "7", "7.20250312.16.00",
@@ -187,6 +202,40 @@ object StreamResolver {
 
     private val lastReason = ThreadLocal<String>()
 
+    private const val GAPIS = "https://youtubei.googleapis.com/youtubei/v1"
+    private val appVisitors = ConcurrentHashMap<String, String>()
+
+    private fun randomToken(length: Int): String {
+        val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        return (1..length).map { chars.random() }.joinToString("")
+    }
+
+    /** The visitor id YouTube issues to [spec] itself; null when that fails, and asked for again. */
+    private fun appVisitorData(spec: ClientSpec): String? = appVisitors[spec.name] ?: runCatching {
+        val client = JSONObject()
+            .put("clientName", spec.name)
+            .put("clientVersion", spec.version)
+            .put("hl", "en")
+            .put("gl", "US")
+        spec.extra(client)
+        val body = JSONObject().put("context", JSONObject().put("client", client))
+        val c = URL("$GAPIS/visitor_id?prettyPrint=false").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 8_000
+            c.readTimeout = 10_000
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", spec.ua)
+            c.setRequestProperty("X-Goog-Api-Format-Version", "2")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))
+                .optJSONObject("responseContext")?.optString("visitorData")?.takeIf { it.isNotEmpty() }
+        } finally {
+            c.disconnect()
+        }
+    }.getOrNull()?.also { appVisitors[spec.name] = it }
+
     @Volatile private var visitorId: String? = null
 
     /** YouTube's anonymous visitor id, read once from the home page; null when that fails, and asked for again. */
@@ -294,11 +343,23 @@ object StreamResolver {
         }
         init()
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
-        val stream = info.videoStreams.filter { it.isUrl }
-            .sortedByDescending { it.getResolution().substringBefore('p').toIntOrNull() ?: 0 }
+        fun heightOf(resolution: String) = resolution.substringBefore('p').toIntOrNull() ?: 0
+        val sound = info.audioStreams.filter { it.isUrl }
+            .sortedByDescending { it.averageBitrate }.take(2)
+            .firstOrNull { works(it.content, FIREFOX_UA) }
+        if (sound != null) {
+            val picture = info.videoOnlyStreams
+                .filter { it.isUrl && it.codec.orEmpty().startsWith("avc") }
+                .filter { heightOf(it.getResolution()) <= videoMaxHeight }
+                .sortedByDescending { heightOf(it.getResolution()) }.take(2)
+                .firstOrNull { works(it.content, FIREFOX_UA) }
+            if (picture != null) return Video(picture.content, sound.content, FIREFOX_UA)
+        }
+        val both = info.videoStreams.filter { it.isUrl }
+            .sortedByDescending { heightOf(it.getResolution()) }
             .firstOrNull { works(it.content, FIREFOX_UA) }
             ?: throw IOException("No video stream for $videoId")
-        return Video(stream.content, null, FIREFOX_UA)
+        return Video(both.content, null, FIREFOX_UA)
     }
 
     private fun resolveInnerTube(videoId: String, spec: ClientSpec, maxKbps: Int, m4aOnly: Boolean): Resolved? {
@@ -327,7 +388,11 @@ object StreamResolver {
         spec.extra(client)
         // Without a visitor id the app-less clients tend to be answered with "confirm you're not a bot".
         // The signed-in client already has an identity in its cookie.
-        val visitor = if (spec.useAuth) null else visitorData()
+        val visitor = when {
+            spec.useAuth -> null
+            spec.gapis -> appVisitorData(spec)
+            else -> visitorData()
+        }
         visitor?.let { client.put("visitorData", it) }
         val context = JSONObject().put("client", client)
         if (spec.embed) context.put("thirdParty", JSONObject().put("embedUrl", "https://www.youtube.com/"))
@@ -336,7 +401,13 @@ object StreamResolver {
             .put("contentCheckOk", true)
             .put("racyCheckOk", true)
             .put("context", context)
-        val c = URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection
+        if (spec.gapis) body.put("cpn", randomToken(16))
+        val url = if (spec.gapis) {
+            "$GAPIS/player?prettyPrint=false&t=${randomToken(12)}&id=$videoId"
+        } else {
+            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+        }
+        val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
             c.doOutput = true
@@ -344,6 +415,7 @@ object StreamResolver {
             c.readTimeout = 15_000
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("User-Agent", spec.ua)
+            if (spec.gapis) c.setRequestProperty("X-Goog-Api-Format-Version", "2")
             c.setRequestProperty("X-YouTube-Client-Name", spec.id)
             c.setRequestProperty("X-YouTube-Client-Version", spec.version)
             visitor?.let { c.setRequestProperty("X-Goog-Visitor-Id", it) }

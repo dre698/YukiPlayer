@@ -98,7 +98,7 @@ class PlaybackService : MediaLibraryService() {
                     .build()
             } else if (spec.uri.scheme == "ytmv") {
                 val id = spec.uri.lastPathSegment ?: throw java.io.IOException("bad ytmv uri")
-                val video = videoLinks.getOrPut(id) { StreamResolver.resolveVideo(id) }
+                val video = videoLinks.getOrPut("$id@${StreamResolver.videoMaxHeight}") { StreamResolver.resolveVideo(id) }
                 spec.buildUpon()
                     .setUri(Uri.parse(video.videoUrl))
                     .setHttpRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to video.userAgent))
@@ -351,7 +351,7 @@ private class VideoSourceFactory(private val base: MediaSource.Factory) : MediaS
         val audio = base.createMediaSource(mediaItem)
         val uri = mediaItem.localConfiguration?.uri
         if (uri?.scheme != "ytm" || mediaItem.mediaMetadata.mediaType != MediaMetadata.MEDIA_TYPE_VIDEO) return audio
-        val picture = base.createMediaSource(MediaItem.fromUri(uri.buildUpon().scheme("ytmv").build()))
+        val picture = base.createMediaSource(MediaItem.fromUri(uri.buildUpon().scheme("ytmv").clearQuery().build()))
         return MergingMediaSource(true, true, audio, picture)
     }
 }

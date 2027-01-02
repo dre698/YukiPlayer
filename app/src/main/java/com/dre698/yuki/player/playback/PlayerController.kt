@@ -333,6 +333,20 @@ class PlayerController(private val context: Context, private val scope: Coroutin
 
     fun pause() = withController { it.pause() }
 
+    /** Loads the playing video again at [height], from where it was. */
+    fun setVideoQuality(height: Int) = withController { c ->
+        com.dre698.yuki.player.yt.StreamResolver.videoMaxHeight = height
+        val item = c.currentMediaItem ?: return@withController
+        val uri = item.localConfiguration?.uri ?: return@withController
+        val index = c.currentMediaItemIndex
+        val position = c.currentPosition
+        // A new address makes the player build the source again.
+        val next = uri.buildUpon().clearQuery().appendQueryParameter("h", height.toString()).build()
+        c.replaceMediaItem(index, item.buildUpon().setUri(next).build())
+        c.seekTo(index, position)
+        c.prepare()
+    }
+
     fun togglePlay() = withController { c -> if (c.isPlaying) c.pause() else c.resume() }
 
     /** The service keeps "next" available at the end of the queue; the fallback covers an old or unavailable session. */

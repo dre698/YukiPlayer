@@ -189,7 +189,13 @@ object StreamResolver {
     /** A music video's picture and sound; [audioUrl] is null when [videoUrl] carries both. */
     class Video(val videoUrl: String, val audioUrl: String?, val userAgent: String)
 
-    /** Blocks. H.264 up to 720p, which any phone can decode; links are looked up fresh every time. */
+    /** Tallest picture to ask for, picked from the video's quality menu. */
+    @Volatile var videoMaxHeight = MAX_VIDEO_HEIGHT
+
+    /** Picture heights on offer per video id, filled in as videos are resolved. */
+    val videoHeights = java.util.concurrent.ConcurrentHashMap<String, List<Int>>()
+
+    /** Blocks. H.264 up to [videoMaxHeight], which any phone can decode; links are looked up fresh every time. */
     fun resolveVideo(videoId: String): Video {
         val loggedIn = auth?.cookie?.isNotEmpty() == true
         fun JSONObject.list(key: String): List<JSONObject> {
@@ -201,9 +207,11 @@ object StreamResolver {
             if (c.useAuth && !loggedIn) continue
             val data = runCatching { streamingData(videoId, c) }.getOrNull() ?: continue
             val adaptive = data.list("adaptiveFormats")
-            val picture = adaptive
-                .filter { it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") }
-                .filter { it.optInt("height") <= MAX_VIDEO_HEIGHT }
+            val pictures = adaptive.filter { it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") }
+            val heights = pictures.map { it.optInt("height") }.filter { it > 0 }.distinct().sortedDescending()
+            if (heights.isNotEmpty()) videoHeights[videoId] = heights
+            val picture = pictures
+                .filter { it.optInt("height") <= videoMaxHeight }
                 .maxByOrNull { it.optInt("height") }?.optString("url")
             val sound = pickFormat(adaptive.filter { it.optString("mimeType").startsWith("audio/") }, UNCAPPED)?.optString("url")
             if (picture != null && sound != null && works(picture, c.ua) && works(sound, c.ua)) return Video(picture, sound, c.ua)

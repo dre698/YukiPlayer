@@ -7,6 +7,18 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.view.TextureView
+import android.os.Build
+import android.view.WindowManager
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.dre698.yuki.player.yt.StreamResolver
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.ui.draw.clip
@@ -101,11 +113,67 @@ internal fun VideoCover(corner: Dp) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(corner)).background(Color.Black), contentAlignment = Alignment.Center) {
             // Only one surface at a time: the full screen one takes over.
             if (!VideoFullscreen.on) VideoSurface()
+            QualityButton(Modifier.align(Alignment.TopEnd).padding(8.dp))
             FilledTonalIconButton(
                 shapes = IconButtonDefaults.shapes(),
                 onClick = { VideoFullscreen.on = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
             ) { Icon(Icons.Rounded.Fullscreen, tr("Full screen")) }
+        }
+    }
+}
+
+@Composable
+private fun QualityButton(modifier: Modifier = Modifier, onMenu: (Boolean) -> Unit = {}) {
+    val controller = LocalContext.current.yuki.controller
+    val song by controller.currentSong.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    fun show(value: Boolean) {
+        open = value
+        onMenu(value)
+    }
+    Box(modifier) {
+        FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { show(true) }) {
+            Icon(Icons.Rounded.HighQuality, tr("Quality"))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { show(false) }) {
+            val heights = StreamResolver.videoHeights[song?.videoId.orEmpty()].orEmpty()
+            val current = heights.firstOrNull { it <= StreamResolver.videoMaxHeight }
+            if (heights.isEmpty()) DropdownMenuItem(text = { Text(tr("No other quality")) }, onClick = { show(false) })
+            heights.forEach { height ->
+                DropdownMenuItem(
+                    text = { Text("${height}p") },
+                    trailingIcon = { if (height == current) Icon(Icons.Rounded.Check, null) },
+                    onClick = {
+                        show(false)
+                        if (height != current) controller.setVideoQuality(height)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Shows the status and navigation bars of the dialog's window only along with the video controls. */
+@Composable
+private fun SystemBars(visible: Boolean) {
+    val view = LocalView.current
+    LaunchedEffect(view, visible) {
+        (view.parent as? DialogWindowProvider)?.window?.let { window ->
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            if (Build.VERSION.SDK_INT >= 28) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                // White icons: they sit on the black video page.
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+                val bars = WindowInsetsCompat.Type.systemBars()
+                if (visible) show(bars) else hide(bars)
+            }
         }
     }
 }
@@ -143,16 +211,18 @@ private fun FullscreenVideo(onClose: () -> Unit, onRotate: () -> Unit) {
     val duration by controller.durationMs.collectAsStateWithLifecycle()
     var dragging by remember { mutableStateOf<Float?>(null) }
     var controls by remember { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
 
     // The queue moved on to a plain song: back to the player page.
     LaunchedEffect(song) { if (song?.isVideo != true) onClose() }
-    LaunchedEffect(controls, playing, dragging) {
-        if (controls && playing && dragging == null) {
+    LaunchedEffect(controls, playing, dragging, menu) {
+        if (controls && playing && dragging == null && !menu) {
             delay(3_500)
             controls = false
         }
     }
 
+    SystemBars(controls)
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .clickable(remember { MutableInteractionSource() }, indication = null) { controls = !controls },
@@ -170,6 +240,7 @@ private fun FullscreenVideo(onClose: () -> Unit, onRotate: () -> Unit) {
                         Text(song?.title.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song?.artist.orEmpty(), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    QualityButton(onMenu = { menu = it })
                     FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = onRotate) {
                         Icon(Icons.Rounded.ScreenRotation, tr("Rotate"))
                     }

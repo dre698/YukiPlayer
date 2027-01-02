@@ -36,7 +36,7 @@ object StreamResolver {
 
     @Volatile private var ready = false
 
-    private fun init() {
+    internal fun init() {
         if (ready) return
         synchronized(this) {
             if (!ready) {
@@ -225,6 +225,7 @@ object StreamResolver {
 
     /** Blocks. H.264 up to [videoMaxHeight], which any phone can decode; links are looked up fresh every time. */
     fun resolveVideo(videoId: String): Video {
+        HlsProbe.run(videoId)
         val start = SystemClock.elapsedRealtime()
         return try {
             findVideo(videoId)

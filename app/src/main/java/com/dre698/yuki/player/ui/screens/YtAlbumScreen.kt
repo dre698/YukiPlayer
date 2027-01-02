@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
@@ -60,7 +61,8 @@ fun YtAlbumScreen(
     onOpen: (YtRef) -> Unit,
     onBack: () -> Unit,
 ) {
-    val yt = LocalContext.current.yuki.yt
+    val app = LocalContext.current.yuki
+    val yt = app.yt
     var reload by remember { mutableIntStateOf(0) }
     val result by produceState<Result<YtAlbum>?>(null, id, reload) {
         value = null
@@ -120,6 +122,9 @@ fun YtAlbumScreen(
                         Icon(Icons.Rounded.Shuffle, null)
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Shuffle"))
+                    }
+                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs) }) {
+                        Icon(Icons.Rounded.Download, tr("Download all"))
                     }
                 }
             }

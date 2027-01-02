@@ -31,6 +31,7 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) applicationContext.yuki.downloads.cancelWaiting()
         val first = build(emptyList())
         // Refused once the daily limit is used up.
         val started = runCatching {
@@ -85,6 +86,14 @@ class DownloadService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+        if (list.size > 1) {
+            val cancel = PendingIntent.getService(
+                this, 1,
+                Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, tr("Cancel queued"), cancel)
+        }
         if (current != null) {
             builder.setContentText(current.song.title)
             builder.setProgress(100, current.percent.coerceAtLeast(0), current.percent < 0)
@@ -95,5 +104,6 @@ class DownloadService : Service() {
     private companion object {
         const val CHANNEL = "downloads"
         const val ID = 42
+        const val ACTION_CANCEL = "com.dre698.yuki.player.CANCEL_DOWNLOADS"
     }
 }

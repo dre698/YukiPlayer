@@ -99,6 +99,8 @@ object I18n {
         "Add to playlist" to "Tambah ke playlist",
         "Download" to "Unduh",
         "Downloading" to "Mengunduh",
+        "Download all" to "Unduh semua",
+        "Cancel queued" to "Batalkan antrean",
         "Downloaded" to "Terunduh",
         "Downloads" to "Unduhan",
         "Download failed" to "Unduhan gagal",

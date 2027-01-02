@@ -26,6 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,7 +72,8 @@ fun YtPlaylistScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
 ) {
-    val yt = LocalContext.current.yuki.yt
+    val app = LocalContext.current.yuki
+    val yt = app.yt
     var reload by remember { mutableIntStateOf(0) }
     val result by produceState<Result<YtTracks>?>(null, id, reload) {
         value = null
@@ -83,7 +86,14 @@ fun YtPlaylistScreen(
         var info = "${songs.size} ${tr("songs")}"
         if (tracks.unavailable > 0) info += " · ${tracks.unavailable} ${tr("unavailable")}"
         if (tracks.duplicate > 0) info += " · ${tracks.duplicate} ${tr("duplicate")}"
-        DetailScreen(title, info, songs, currentId, isPlaying, actions, bottomPadding, onBack)
+        DetailScreen(
+            title, info, songs, currentId, isPlaying, actions, bottomPadding, onBack,
+            extraActions = {
+                FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs) }) {
+                    Icon(Icons.Rounded.Download, tr("Download all"))
+                }
+            },
+        )
     } else {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

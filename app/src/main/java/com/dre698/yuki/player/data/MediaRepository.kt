@@ -151,6 +151,7 @@ class MediaRepository(
                         album = album.ifEmpty { m.title },
                         albumId = DOWNLOAD_ALBUM_BASE + kotlin.math.abs(albumKey.hashCode().toLong()),
                         artUrl = m.artUrl,
+                        trackNo = if (m.track > 0) m.track else song.trackNo,
                         durationMs = if (song.durationMs > 0) song.durationMs else m.durationMs,
                     )
                 }

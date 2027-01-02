@@ -15,6 +15,8 @@ class DownloadMeta(
     val album: String,
     val artUrl: String?,
     val durationMs: Long,
+    /** Position on the album; 0 when unknown. The file itself has no tag for it. */
+    val track: Int = 0,
 )
 
 /** Songs saved to Music/Yuki Player, keyed by their MediaStore id, so the library can show real tags and covers. */
@@ -38,6 +40,7 @@ class DownloadStore(context: Context) {
                     album = o.optString("al"),
                     artUrl = o.optString("u").ifEmpty { null },
                     durationMs = o.optLong("d"),
+                    track = o.optInt("n"),
                 )
                 byMedia[m.mediaId] = m
             }
@@ -67,7 +70,7 @@ class DownloadStore(context: Context) {
             arr.put(
                 JSONObject()
                     .put("v", m.videoId).put("m", m.mediaId).put("t", m.title).put("artist", m.artist)
-                    .put("artists", JSONArray(m.artists)).put("al", m.album).put("u", m.artUrl.orEmpty()).put("d", m.durationMs),
+                    .put("artists", JSONArray(m.artists)).put("al", m.album).put("u", m.artUrl.orEmpty()).put("d", m.durationMs).put("n", m.track),
             )
         }
         runCatching {

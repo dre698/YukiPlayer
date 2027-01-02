@@ -33,6 +33,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 
 /**
@@ -57,8 +58,41 @@ class Downloads(
     private val queue = Channel<Song>(Channel.UNLIMITED)
     private val main = Handler(Looper.getMainLooper())
 
+    /** Songs queued in bulk; they don't get a toast each when they finish. */
+    private val quiet = ConcurrentHashMap.newKeySet<Long>()
+
     init {
         scope.launch { for (song in queue) process(song) }
+    }
+
+    /** Queues a whole album or playlist, leaving out songs that are already saved or waiting. */
+    fun enqueueAll(songs: List<Song>) {
+        scope.launch {
+            val fresh = songs.distinctBy { it.videoId }.filter { song ->
+                val vid = song.videoId
+                vid != null && _items.value.none { it.song.videoId == vid } && !isDownloaded(vid)
+            }
+            if (fresh.isEmpty()) {
+                toast(tr("Already downloaded"))
+                return@launch
+            }
+            quiet.addAll(fresh.map { it.id })
+            _items.update { list -> list + fresh.map { Item(it, -1) } }
+            toast(tr("Downloading") + ": ${fresh.size} " + tr("songs"))
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java)) }
+            fresh.forEach { queue.send(it) }
+        }
+    }
+
+    /** Drops everything still waiting; the song being saved right now is finished. */
+    fun cancelWaiting() {
+        val dropped = HashSet<Long>()
+        while (true) {
+            val song = queue.tryReceive().getOrNull() ?: break
+            dropped += song.id
+        }
+        quiet.removeAll(dropped)
+        _items.update { list -> list.filterNot { it.song.id in dropped } }
     }
 
     fun enqueue(song: Song) {
@@ -100,7 +134,7 @@ class Downloads(
                 // The file may have been removed from the list while the lookup ran.
                 if (store.meta(m.mediaId) == null) continue
                 store.add(
-                    DownloadMeta(m.videoId, m.mediaId, m.title, m.artist, m.artists, found.first, found.second ?: m.artUrl, m.durationMs),
+                    DownloadMeta(m.videoId, m.mediaId, m.title, m.artist, m.artists, found.first, found.second ?: m.artUrl, m.durationMs, m.track),
                 )
                 changed = true
             }
@@ -126,7 +160,7 @@ class Downloads(
             val full = if (found == null) song else song.copy(album = found.first, artUrl = found.second ?: song.artUrl)
             val meta = download(full)
             store.add(meta)
-            toast(tr("Downloaded") + ": " + song.title)
+            if (song.id !in quiet) toast(tr("Downloaded") + ": " + song.title)
             onSaved()
         } catch (e: CancellationException) {
             throw e
@@ -134,6 +168,7 @@ class Downloads(
             Log.w(TAG, "download failed for ${song.videoId}", e)
             toast(tr("Download failed") + ": " + song.title)
         } finally {
+            quiet.remove(song.id)
             _items.update { list -> list.filterNot { it.song.id == song.id } }
         }
     }
@@ -170,6 +205,7 @@ class Downloads(
             album = if (hasAlbum(song.album)) song.album else "",
             artUrl = song.artUrl,
             durationMs = song.durationMs,
+            track = song.trackNo,
         )
     }
 

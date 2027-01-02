@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
@@ -265,6 +266,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.History, "Show queue history", "Show the songs already played above the current one in the queue"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.BatteryFull, "Battery optimization", "Stop Android from limiting playback in the background"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Radio, "Autoplay similar songs", "Add similar songs from YouTube Music when the queue is about to end"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.SwapHoriz, "Fade between songs", "Fade out the end of a song and fade in the next"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "Equalizer", "Shape the sound with a seven-band equalizer"),
@@ -797,6 +799,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
     Section(tr("Queue")) {
         SwitchRow(tr("Remember shuffle"), tr("Keep shuffle and its order after the app is closed"), settings.rememberShuffle, Icons.Rounded.Shuffle)
         SwitchRow(tr("Show queue history"), tr("Show the songs already played above the current one in the queue"), settings.showQueueHistory, Icons.Rounded.History)
+        SwitchRow(tr("Autoplay similar songs"), tr("Add similar songs from YouTube Music when the queue is about to end"), settings.autoplayRadio, Icons.Rounded.Radio)
     }
     Section(tr("Volume")) {
         SwitchRow(tr("ReplayGain"), tr("Even out the volume of songs with the ReplayGain tags in the files"), settings.replayGain, Icons.AutoMirrored.Rounded.VolumeUp)

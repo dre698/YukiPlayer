@@ -570,6 +570,8 @@ object I18n {
         "Keep shuffle and its order after the app is closed" to "Pertahankan shuffle dan urutannya setelah app ditutup",
         "Show queue history" to "Tampilkan riwayat antrean",
         "Show the songs already played above the current one in the queue" to "Tampilkan lagu yang sudah diputar di atas lagu yang sedang diputar di antrean",
+        "Autoplay similar songs" to "Putar otomatis lagu mirip",
+        "Add similar songs from YouTube Music when the queue is about to end" to "Tambah lagu mirip dari YouTube Music saat antrean mau habis",
         "Remove from queue" to "Hapus dari antrean",
         "The queue is empty" to "Antrean kosong",
         "Locate current song" to "Cari lagu yang diputar",

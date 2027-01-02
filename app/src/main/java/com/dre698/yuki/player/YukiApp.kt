@@ -3,6 +3,7 @@ package com.dre698.yuki.player
 import android.app.Application
 import android.content.Context
 import android.os.SystemClock
+import androidx.media3.common.Player
 import com.dre698.yuki.player.data.AppSettings
 import com.dre698.yuki.player.data.DownloadStore
 import com.dre698.yuki.player.download.Downloads
@@ -99,6 +100,28 @@ class YukiApp : Application() {
         controller.addToLibrary(yt.remote.all())
         history = PlayHistory(this)
         downloads.repairAlbums()
+        // Autoplay: when a streamed song is the last or second to last in the queue, queue its radio.
+        scope.launch {
+            combine(
+                controller.currentSong,
+                controller.queueOrder,
+                controller.queueIndex,
+                controller.repeat,
+                controller.isPlaying,
+            ) { song, order, index, repeat, playing ->
+                val left = order.size - 1 - order.indexOfFirst { it.window == index }
+                song?.takeIf {
+                    settings.autoplayRadio.flow.value && playing && repeat == Player.REPEAT_MODE_OFF &&
+                        order.isNotEmpty() && left <= 1
+                }
+            }
+                .distinctUntilChangedBy { it?.id }
+                .filterNotNull()
+                .collect { song ->
+                    val videoId = song.videoId ?: return@collect
+                    runCatching { yt.radio(videoId) }.onSuccess { controller.appendAutoplay(song, it) }
+                }
+        }
         // Streamed songs listed without album or length get the real ones: the song that plays, and once
         // per launch the ones already in the listening history.
         scope.launch {

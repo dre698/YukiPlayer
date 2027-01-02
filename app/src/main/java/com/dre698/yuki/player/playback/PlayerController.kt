@@ -466,6 +466,36 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Puts the radio of [seed] after the queue, leaving out songs that are already in it. */
+    fun appendAutoplay(seed: Song, more: List<Song>) = withController { c ->
+        if (c.currentMediaItem?.mediaId != seed.id.toString()) return@withController
+        val count = c.mediaItemCount
+        val queued = (0 until count).mapTo(HashSet()) { c.getMediaItemAt(it).mediaId }
+        val fresh = more.filter { queued.add(it.id.toString()) }
+        if (fresh.isEmpty()) return@withController
+        // The play order before adding, so shuffle can't drop the new songs in front of the current one.
+        val order = ArrayList<Int>(count + fresh.size)
+        if (c.shuffleModeEnabled) {
+            val timeline = c.currentTimeline
+            var w = timeline.getFirstWindowIndex(true)
+            while (w != C.INDEX_UNSET && order.size < count) {
+                order += w
+                w = timeline.getNextWindowIndex(w, Player.REPEAT_MODE_OFF, true)
+            }
+        }
+        val ended = c.playbackState == Player.STATE_ENDED
+        c.addMediaItems(fresh.map { it.toMediaItem() })
+        if (order.size == count) {
+            for (i in count until count + fresh.size) order += i
+            val args = Bundle().apply { putIntArray(SHUFFLE_ORDER_KEY, order.toIntArray()) }
+            c.sendCustomCommand(SessionCommand(SHUFFLE_ORDER_ACTION, Bundle.EMPTY), args)
+        }
+        if (ended) {
+            c.seekToNextMediaItem()
+            c.play()
+        }
+    }
+
     /** Extends a one-song queue with its radio, unless something else was queued meanwhile. */
     fun appendRadio(seed: Song, more: List<Song>) = withController { c ->
         if (more.isEmpty() || c.mediaItemCount != 1 || c.getMediaItemAt(0).mediaId != seed.id.toString()) return@withController

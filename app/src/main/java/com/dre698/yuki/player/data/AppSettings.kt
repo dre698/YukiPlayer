@@ -139,6 +139,9 @@ class AppSettings(context: Context) {
     val resumeOnReconnect = BoolPref(prefs, "resume_on_reconnect", false)
     val skipSilence = BoolPref(prefs, "skip_silence", false)
 
+    /** Adds similar songs from YouTube Music when the queue is about to run out. */
+    val autoplayRadio = BoolPref(prefs, "autoplay_radio", true)
+
     /** When off, closing the app from recents always stops playback instead of only when paused. */
     val keepPlayingOnClose = BoolPref(prefs, "keep_playing_on_close", true)
 

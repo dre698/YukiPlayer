@@ -42,6 +42,7 @@
 - **Addons**: plug in your own HTTP server (`/manifest.json`, `/search`, `/stream/{id}`) as a lossless source, with YouTube as fallback.
 - **7-band equalizer** built as a Media3 audio processor.
 - **Downloads** from streaming sources, including a whole album or playlist at once.
+- **Skip non-music parts** (optional, under *Settings > Playback*): jumps over intros and talk in videos streamed from YouTube, using data from [SponsorBlock](https://sponsor.ajay.app) (CC BY-NC-SA 4.0).
 - **Lyrics editor** (*Lyrics menu > Lyrics file*): fix the text or the timing of each line; word timing is kept.
 - **Word sync** (*Lyrics menu > Lyrics file*): tap along at 0.5×, 0.75× or 1× to time each word of a line.
 - **Lyrics font** (*Lyrics menu > Text*): Rounded, Sans, Serif, Mono, or your own `.ttf`/`.otf` file.

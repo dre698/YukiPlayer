@@ -139,6 +139,9 @@ class AppSettings(context: Context) {
     val resumeOnReconnect = BoolPref(prefs, "resume_on_reconnect", false)
     val skipSilence = BoolPref(prefs, "skip_silence", false)
 
+    /** Skips intros and talk in streamed videos, as marked on SponsorBlock. */
+    val skipNonMusic = BoolPref(prefs, "skip_non_music", false)
+
     /** Adds similar songs from YouTube Music when the queue is about to run out. */
     val autoplayRadio = BoolPref(prefs, "autoplay_radio", true)
 

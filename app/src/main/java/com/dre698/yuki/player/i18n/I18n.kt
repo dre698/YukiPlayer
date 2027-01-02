@@ -220,6 +220,8 @@ object I18n {
         "Importing from Spotify" to "Mengimpor dari Spotify",
         "Couldn't reach YouTube Music" to "Gagal terhubung ke YouTube Music",
         "Skip silence" to "Lewati hening",
+        "Skip non-music parts" to "Lewati bagian non-musik",
+        "Skip intros and talk in streamed videos, using SponsorBlock" to "Lewati intro dan obrolan di video yang di-stream, pakai SponsorBlock",
         "Keep playing after close" to "Tetap putar setelah ditutup",
         "Keep music playing when the app is swiped away from recents" to "Tetap putar musik saat app dihapus dari recents",
         "Share" to "Bagikan",

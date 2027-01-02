@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
@@ -268,6 +269,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.PlayCircle, "Resume on reconnect", "Play again when headphones or Bluetooth reconnect after pausing on unplug"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Radio, "Autoplay similar songs", "Add similar songs from YouTube Music when the queue is about to end"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.ContentCut, "Skip non-music parts", "Skip intros and talk in streamed videos, using SponsorBlock"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.SwapHoriz, "Fade between songs", "Fade out the end of a song and fade in the next"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "Equalizer", "Shape the sound with a seven-band equalizer"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Wifi, "Wi-Fi quality", "Streaming quality on Wi-Fi"),
@@ -779,6 +781,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
         SwitchRow(tr("Pause on unplug"), tr("Pause when headphones are unplugged or Bluetooth disconnects"), settings.pauseOnUnplug, Icons.Rounded.Headphones)
         SwitchRow(tr("Resume on reconnect"), tr("Play again when headphones or Bluetooth reconnect after pausing on unplug"), settings.resumeOnReconnect, Icons.Rounded.PlayCircle)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
+        SwitchRow(tr("Skip non-music parts"), tr("Skip intros and talk in streamed videos, using SponsorBlock"), settings.skipNonMusic, Icons.Rounded.ContentCut)
         SwitchRow(tr("Keep playing after close"), tr("Keep music playing when the app is swiped away from recents"), settings.keepPlayingOnClose, Icons.Rounded.PlayCircle)
         ActionRow(
             tr("Battery optimization"),

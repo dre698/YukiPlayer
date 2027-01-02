@@ -248,6 +248,15 @@ class PlaybackService : MediaLibraryService() {
         deviceCallback = callback
         audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         scope.launch { settings.skipSilence.flow.collect { player.setSkipSilenceEnabled(it) } }
+        val sponsorBlock = SponsorBlock(scope)
+        scope.launch {
+            settings.skipNonMusic.flow.collectLatest { on ->
+                while (on) {
+                    sponsorBlock.tick(player)
+                    delay(300)
+                }
+            }
+        }
         scope.launch {
             combine(settings.replayGain.flow, settings.replayGainMode.flow) { on, mode -> on to mode }
                 .collect { applyGain(player.currentMediaItem) }

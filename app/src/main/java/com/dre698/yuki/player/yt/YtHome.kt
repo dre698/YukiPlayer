@@ -14,7 +14,10 @@ sealed interface HomeItem {
     ) : HomeItem
 }
 
-data class HomeSection(val title: String, val items: List<HomeItem>)
+/** [more] leads to the full list behind a shelf that only shows the first few. */
+data class HomeSection(val title: String, val items: List<HomeItem>, val more: YtMore? = null)
+
+data class YtMore(val browseId: String, val params: String?)
 
 /** A mood filter such as "Relax" or "Workout"; [params] goes back to the home request. */
 data class HomeChip(val title: String, val params: String)

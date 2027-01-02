@@ -44,6 +44,7 @@
 - **Downloads** from streaming sources, including a whole album or playlist at once, each into its own folder.
 - **Skip non-music parts** (optional, under *Settings > Playback*): jumps over intros and talk in videos streamed from YouTube, using data from [SponsorBlock](https://sponsor.ajay.app) (CC BY-NC-SA 4.0).
 - **Listening history** (optional, needs sign-in): adds the songs you play to your YouTube Music history, so its recommendations follow them.
+- **Full discography**: *See all* on an artist page lists every album, single and EP.
 - **Lyrics editor** (*Lyrics menu > Lyrics file*): fix the text or the timing of each line; word timing is kept.
 - **Word sync** (*Lyrics menu > Lyrics file*): tap along at 0.5×, 0.75× or 1× to time each word of a line.
 - **Lyrics font** (*Lyrics menu > Text*): Rounded, Sans, Serif, Mono, or your own `.ttf`/`.otf` file.

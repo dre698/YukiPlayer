@@ -3,10 +3,15 @@ package com.dre698.yuki.player.yt
 import com.dre698.yuki.player.data.Song
 
 /** What a non-song card or search hit opens: its own page. */
-enum class YtKind { ALBUM, ARTIST, PLAYLIST }
+enum class YtKind {
+    ALBUM, ARTIST, PLAYLIST,
+
+    /** The full list of an artist's albums or singles. */
+    RELEASES,
+}
 
 /** Where a tap on an album, artist or playlist leads. [id] is a browse id (album, artist) or a playlist id. */
-data class YtRef(val kind: YtKind, val id: String, val title: String)
+data class YtRef(val kind: YtKind, val id: String, val title: String, val params: String? = null)
 
 /** An album, artist or playlist as a search hit. */
 data class YtEntity(val kind: YtKind, val id: String, val title: String, val subtitle: String, val thumb: String?)

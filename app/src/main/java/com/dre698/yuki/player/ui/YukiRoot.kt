@@ -75,6 +75,7 @@ import com.dre698.yuki.player.ui.screens.LyricsSourceOrderScreen
 import com.dre698.yuki.player.ui.screens.YtAlbumScreen
 import com.dre698.yuki.player.ui.screens.YtArtistScreen
 import com.dre698.yuki.player.ui.screens.YtPlaylistScreen
+import com.dre698.yuki.player.ui.screens.YtReleasesScreen
 import com.dre698.yuki.player.yt.YtKind
 import com.dre698.yuki.player.yt.YtRef
 import com.dre698.yuki.player.ui.screens.YtTab
@@ -199,6 +200,7 @@ private sealed interface Detail {
     data class OfYt(val id: String, val title: String, val from: Detail? = null) : Detail
     data class OfYtAlbum(val id: String, val title: String, val from: Detail? = null) : Detail
     data class OfYtArtist(val id: String, val name: String, val from: Detail? = null) : Detail
+    data class OfYtReleases(val id: String, val params: String?, val title: String, val from: Detail? = null) : Detail
 }
 
 /** How deep a page sits: tabs, then detail pages, then settings pages, then the pages opened from those. */
@@ -210,6 +212,7 @@ private val Detail?.depth: Int
         is Detail.OfYt -> 1 + from.depth
         is Detail.OfYtAlbum -> 1 + from.depth
         is Detail.OfYtArtist -> 1 + from.depth
+        is Detail.OfYtReleases -> 1 + from.depth
         else -> 1
     }
 
@@ -218,6 +221,7 @@ private val Detail?.parent: Detail?
         is Detail.OfYt -> from
         is Detail.OfYtAlbum -> from
         is Detail.OfYtArtist -> from
+        is Detail.OfYtReleases -> from
         is Detail.SettingsPage -> Detail.Settings
         Detail.ArtistSeparators, Detail.ExcludedFolders -> Detail.SettingsPage(SettingsCategory.LIBRARY)
         Detail.LyricsSourceOrder -> Detail.SettingsPage(SettingsCategory.LYRICS)
@@ -505,6 +509,7 @@ private fun MainContent() {
             YtKind.ALBUM -> Detail.OfYtAlbum(ref.id, ref.title, from)
             YtKind.ARTIST -> Detail.OfYtArtist(ref.id, ref.title, from)
             YtKind.PLAYLIST -> Detail.OfYt(ref.id, ref.title, from)
+            YtKind.RELEASES -> Detail.OfYtReleases(ref.id, ref.params, ref.title, from)
         }
     }
 
@@ -636,6 +641,7 @@ private fun MainContent() {
                 d is Detail.OfYt -> YtPlaylistScreen(d.id, d.title, current?.id, playing, actions, bottomPadding) { detail = d.from }
                 d is Detail.OfYtAlbum -> YtAlbumScreen(d.id, d.title, current?.id, playing, actions, bottomPadding, { openYt(it) }) { detail = d.from }
                 d is Detail.OfYtArtist -> YtArtistScreen(d.id, d.name, current?.id, playing, actions, bottomPadding, { openYt(it) }) { detail = d.from }
+                d is Detail.OfYtReleases -> YtReleasesScreen(d.id, d.params, d.title, bottomPadding, { openYt(it) }) { detail = d.from }
                 d is Detail.DailyMix -> DailyMixScreen(songs, current?.id, playing, actions, bottomPadding) { detail = null }
                 d is Detail.Recent -> RecentlyPlayedScreen(songs, current?.id, playing, actions, bottomPadding) { detail = null }
                 d is Detail.Stats -> StatsScreen(songs, current?.id, actions, bottomPadding) { detail = null }

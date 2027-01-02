@@ -153,6 +153,12 @@ class YtRepo(context: Context, private val controller: PlayerController) {
 
     suspend fun album(id: String): YtAlbum = client.album(id).also { register(it.songs) }
 
+    private val releaseLists = HashMap<YtMore, List<HomeItem.Collection>>()
+
+    /** Kept after the first load, so coming back from an album shows the list at once. */
+    suspend fun releases(more: YtMore): List<HomeItem.Collection> =
+        releaseLists[more] ?: client.releases(more.browseId, more.params).also { releaseLists[more] = it }
+
     suspend fun watchQueue(w: YtWatch): List<Song> = register(client.watchQueue(w))
 
     private val artistIds = HashMap<String, String?>()

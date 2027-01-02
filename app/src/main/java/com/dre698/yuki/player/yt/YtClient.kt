@@ -218,6 +218,28 @@ class YtClient(private val auth: YtAuth) {
         )
     }
 
+    /** Every album or single behind an artist shelf's "More" button. */
+    suspend fun releases(browseId: String, params: String?): List<HomeItem.Collection> = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("browseId", browseId)
+        params?.let { body.put("params", it) }
+        var root = browse(body)
+        val out = LinkedHashMap<String, HomeItem.Collection>()
+        val seen = HashSet<String>()
+        var pages = 0
+        while (true) {
+            for (card in root.findAll("musicTwoRowItemRenderer")) {
+                val item = parseCard(card) as? HomeItem.Collection ?: continue
+                if (item.kind == YtKind.ALBUM) out[item.id] = item
+            }
+            val token = root.continuation()?.takeIf { seen.add(it) }
+            if (token == null || ++pages >= MAX_PAGES) break
+            // A failing later page still leaves what has been listed so far.
+            root = runCatching { browse(JSONObject().put("continuation", token)) }.getOrNull() ?: break
+        }
+        if (out.isEmpty()) throw java.io.IOException("No releases found")
+        out.values.toList()
+    }
+
     suspend fun album(browseId: String): YtAlbum = withContext(Dispatchers.IO) {
         val root = browse(JSONObject().put("browseId", browseId))
         val h = ALBUM_HEADERS.firstNotNullOfOrNull { root.findAll(it).firstOrNull() }
@@ -316,7 +338,14 @@ class YtClient(private val auth: YtAuth) {
                     songs.firstOrNull()?.let { HomeItem.Track(it) }
                 }
             }
-            if (title.isEmpty() || items.isEmpty()) null else HomeSection(title, items)
+            if (title.isEmpty() || items.isEmpty()) return@mapNotNull null
+            val more = shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")
+                ?.optJSONObject("moreContentButton")?.optJSONObject("buttonRenderer")
+                ?.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
+                ?.let { e ->
+                    e.optString("browseId").takeIf { it.isNotEmpty() }?.let { YtMore(it, e.optString("params").ifEmpty { null }) }
+                }
+            HomeSection(title, items, more)
         }
 
     private fun parseCard(r: JSONObject): HomeItem? {

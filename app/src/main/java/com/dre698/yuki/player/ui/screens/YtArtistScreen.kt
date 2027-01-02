@@ -177,7 +177,17 @@ fun YtArtistScreen(
             }
         }
         artist.sections.forEachIndexed { i, section ->
-            item(key = "t$i") { SectionHeader(section.title) }
+            item(key = "t$i") {
+                // Only the shelves of albums and singles have a full list this app can show.
+                val more = section.more?.takeIf {
+                    section.items.all { item -> item is HomeItem.Collection && item.kind == YtKind.ALBUM }
+                }
+                SectionHeader(section.title, if (more != null) tr("See all") else null) {
+                    if (more != null) {
+                        onOpen(YtRef(YtKind.RELEASES, more.browseId, "${artist.name} · ${section.title}", more.params))
+                    }
+                }
+            }
             item(key = "s$i") {
                 Spacer(Modifier.size(8.dp))
                 val tracks = section.items.filterIsInstance<HomeItem.Track>().map { it.song }
@@ -217,14 +227,20 @@ fun YtArtistScreen(
     }
 }
 
+/** Back button and title at the top of a page. */
+@Composable
+internal fun PageHeader(title: String, onBack: () -> Unit) {
+    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back")) }
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Loading or error page with a back button, shown until an artist or album page has loaded. */
 @Composable
 internal fun PageStatus(title: String, failed: Boolean, error: String, onRetry: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back")) }
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        PageHeader(title, onBack)
         if (failed) {
             RetryMessage(tr("Couldn't load this page.") + if (error.isNotEmpty()) "\n$error" else "", onRetry)
         } else {

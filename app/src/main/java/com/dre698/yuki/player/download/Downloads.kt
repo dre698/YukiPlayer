@@ -61,12 +61,18 @@ class Downloads(
     /** Songs queued in bulk; they don't get a toast each when they finish. */
     private val quiet = ConcurrentHashMap.newKeySet<Long>()
 
+    /** Subfolder of Music/Yuki Player for the songs queued with their album or playlist. */
+    private val folders = ConcurrentHashMap<Long, String>()
+
     init {
         scope.launch { for (song in queue) process(song) }
     }
 
-    /** Queues a whole album or playlist, leaving out songs that are already saved or waiting. */
-    fun enqueueAll(songs: List<Song>) {
+    /**
+     * Queues a whole album or playlist into its own folder named [name], leaving out songs that are already
+     * saved or waiting.
+     */
+    fun enqueueAll(songs: List<Song>, name: String) {
         scope.launch {
             val fresh = songs.distinctBy { it.videoId }.filter { song ->
                 val vid = song.videoId
@@ -77,6 +83,7 @@ class Downloads(
                 return@launch
             }
             quiet.addAll(fresh.map { it.id })
+            folderName(name)?.let { folder -> fresh.forEach { folders[it.id] = folder } }
             _items.update { list -> list + fresh.map { Item(it, -1) } }
             toast(tr("Downloading") + ": ${fresh.size} " + tr("songs"))
             runCatching { ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java)) }
@@ -92,6 +99,7 @@ class Downloads(
             dropped += song.id
         }
         quiet.removeAll(dropped)
+        folders.keys.removeAll(dropped)
         _items.update { list -> list.filterNot { it.song.id in dropped } }
     }
 
@@ -112,6 +120,10 @@ class Downloads(
             queue.send(song)
         }
     }
+
+    /** [name] made safe to use as a folder name; null when nothing usable is left. */
+    private fun folderName(name: String): String? =
+        name.replace(UNSAFE, "_").take(80).trim(' ', '.').takeIf { it.isNotEmpty() }
 
     private fun isDownloaded(videoId: String): Boolean {
         val m = store.byVideo(videoId) ?: return false
@@ -169,6 +181,7 @@ class Downloads(
             toast(tr("Download failed") + ": " + song.title)
         } finally {
             quiet.remove(song.id)
+            folders.remove(song.id)
             _items.update { list -> list.filterNot { it.song.id == song.id } }
         }
     }
@@ -187,7 +200,7 @@ class Downloads(
         val ext = "m4a"
         val mime = "audio/mp4"
         val artist = song.artist.trim()
-        val base = (if (artist.isNotEmpty()) "$artist - ${song.title}" else song.title).replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val base = (if (artist.isNotEmpty()) "$artist - ${song.title}" else song.title).replace(UNSAFE, "_")
         val sink = openSink(song, base, ext, mime)
         var ok = false
         val mediaId = try {
@@ -211,11 +224,12 @@ class Downloads(
 
     private fun openSink(song: Song, base: String, ext: String, mime: String): Sink {
         val resolver = context.contentResolver
+        val path = folders[song.id]?.let { "Yuki Player/$it" } ?: "Yuki Player"
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, "$base.$ext")
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Yuki Player")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/$path")
                 put(MediaStore.Audio.Media.TITLE, song.title)
                 put(MediaStore.Audio.Media.ARTIST, song.artist)
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
@@ -232,7 +246,7 @@ class Downloads(
                 },
             )
         }
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Yuki Player")
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), path)
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create $dir")
         val file = File(dir, "$base.$ext")
         return Sink(
@@ -308,5 +322,7 @@ class Downloads(
         /** What the YouTube Music parser puts in place of a missing album. */
         const val NO_ALBUM = "YouTube Music"
         const val CHUNK = 4L * 1024 * 1024
+        /** Characters a file or folder name cannot hold. */
+        val UNSAFE = Regex("[\\\\/:*?\"<>|]")
     }
 }

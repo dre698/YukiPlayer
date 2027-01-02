@@ -89,7 +89,7 @@ fun YtPlaylistScreen(
         DetailScreen(
             title, info, songs, currentId, isPlaying, actions, bottomPadding, onBack,
             extraActions = {
-                FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs) }) {
+                FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs, title) }) {
                     Icon(Icons.Rounded.Download, tr("Download all"))
                 }
             },

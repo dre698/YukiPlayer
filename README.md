@@ -41,7 +41,7 @@
 - **Audio quality**: Low (about 64 kbps), Medium (YouTube Opus) or Lossless.
 - **Addons**: plug in your own HTTP server (`/manifest.json`, `/search`, `/stream/{id}`) as a lossless source, with YouTube as fallback.
 - **7-band equalizer** built as a Media3 audio processor.
-- **Downloads** from streaming sources, including a whole album or playlist at once.
+- **Downloads** from streaming sources, including a whole album or playlist at once, each into its own folder.
 - **Skip non-music parts** (optional, under *Settings > Playback*): jumps over intros and talk in videos streamed from YouTube, using data from [SponsorBlock](https://sponsor.ajay.app) (CC BY-NC-SA 4.0).
 - **Listening history** (optional, needs sign-in): adds the songs you play to your YouTube Music history, so its recommendations follow them.
 - **Lyrics editor** (*Lyrics menu > Lyrics file*): fix the text or the timing of each line; word timing is kept.

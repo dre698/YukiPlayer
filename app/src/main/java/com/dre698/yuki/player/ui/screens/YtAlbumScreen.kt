@@ -123,7 +123,11 @@ fun YtAlbumScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Shuffle"))
                     }
-                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs) }) {
+                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = {
+                        val artists = album.artists.joinToString(", ") { it.name }
+                        val name = album.title.ifEmpty { title }
+                        app.downloads.enqueueAll(songs, if (artists.isEmpty()) name else "$artists - $name")
+                    }) {
                         Icon(Icons.Rounded.Download, tr("Download all"))
                     }
                 }

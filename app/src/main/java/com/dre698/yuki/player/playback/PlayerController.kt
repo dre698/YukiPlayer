@@ -309,7 +309,11 @@ class PlayerController(private val context: Context, private val scope: Coroutin
         if (c != null) block(c) else pending += block
     }
 
+    /** The session's player, for putting the picture of a video on a surface. */
+    val videoPlayer: Player? get() = controller
+
     fun play(songs: List<Song>, index: Int) = withController { c ->
+        addToLibrary(songs.filter { it.isVideo })
         c.setMediaItems(songs.map { it.toMediaItem() }, index.coerceIn(0, (songs.size - 1).coerceAtLeast(0)), 0L)
         c.prepare()
         c.play()
@@ -520,6 +524,7 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setArtist(artist)
             .setAlbumTitle(album)
             .setArtworkUri(Uri.parse(artUrl ?: "content://media/external/audio/albumart/$albumId"))
+            .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
             .build()
     )
     .build()

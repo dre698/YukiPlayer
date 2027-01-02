@@ -186,7 +186,7 @@ fun YtArtistScreen(
                     when {
                         section.items.all { it is HomeItem.Collection && it.kind == YtKind.ALBUM } ->
                             YtRef(YtKind.RELEASES, more.browseId, title, more.params)
-                        videos && more.browseId.startsWith("VL") -> YtRef(YtKind.PLAYLIST, more.browseId.removePrefix("VL"), title, video = true)
+                        videos && more.browseId.startsWith("VL") -> YtRef(YtKind.PLAYLIST, more.browseId.removePrefix("VL"), title)
                         else -> null
                     }
                 }
@@ -199,8 +199,8 @@ fun YtArtistScreen(
                     HomeItemCard(
                         entry,
                         onPlay = { song ->
-                            if (videos) VideoRequest.song = song
-                            else actions.onPlay(tracks, tracks.indexOf(song).coerceAtLeast(0))
+                            val list = if (videos) tracks.map { it.copy(isVideo = true) } else tracks
+                            actions.onPlay(list, tracks.indexOf(song).coerceAtLeast(0))
                         },
                         onOpen = onOpen,
                     )

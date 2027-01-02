@@ -70,8 +70,6 @@ fun YtPlaylistScreen(
     isPlaying: Boolean,
     actions: LibraryActions,
     bottomPadding: Dp,
-    /** The music videos of an artist: tapping a row opens the picture. */
-    video: Boolean,
     onBack: () -> Unit,
 ) {
     val app = LocalContext.current.yuki
@@ -90,7 +88,6 @@ fun YtPlaylistScreen(
         if (tracks.duplicate > 0) info += " · ${tracks.duplicate} ${tr("duplicate")}"
         DetailScreen(
             title, info, songs, currentId, isPlaying, actions, bottomPadding, onBack,
-            onRowClick = if (video) { song -> VideoRequest.song = song } else null,
             extraActions = {
                 FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { app.downloads.enqueueAll(songs, title) }) {
                     Icon(Icons.Rounded.Download, tr("Download all"))

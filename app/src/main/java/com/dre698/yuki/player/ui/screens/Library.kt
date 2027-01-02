@@ -323,7 +323,6 @@ fun SongList(
     /** Text for the scroll bar bubble of a song, or null to show its position instead. */
     label: ((Song) -> String?)? = null,
     selection: SongSelection? = null,
-    onRowClick: ((Song) -> Unit)? = null,
 ) {
     val headerItems = if (header != null) 1 else 0
     FastScrollLazyColumn(
@@ -341,7 +340,7 @@ fun SongList(
                 isCurrent = song.id == currentId,
                 isPlaying = isPlaying,
                 actions = actions,
-                onClick = { onRowClick?.invoke(song) ?: actions.onPlay(songs, i) },
+                onClick = { actions.onPlay(songs, i) },
                 onRemove = onRemove?.let { r -> { r(song) } },
                 shape = groupShape(i, songs.size),
                 selection = selection,
@@ -788,8 +787,6 @@ fun DetailScreen(
     hero: (@Composable () -> Unit)? = null,
     /** Extra buttons after Play and Shuffle. */
     extraActions: (@Composable () -> Unit)? = null,
-    /** Replaces playing the list when a row is tapped. */
-    onRowClick: ((Song) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -824,7 +821,6 @@ fun DetailScreen(
             actions = actions,
             bottomPadding = bottomPadding,
             onRemove = onRemove,
-            onRowClick = onRowClick,
         )
     }
 }

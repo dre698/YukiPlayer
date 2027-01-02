@@ -142,7 +142,6 @@ import com.dre698.yuki.player.data.TagEditor
 import com.dre698.yuki.player.data.formatTime
 import com.dre698.yuki.player.i18n.tr
 import com.dre698.yuki.player.ui.screens.SongArt
-import com.dre698.yuki.player.ui.screens.VideoRequest
 import com.dre698.yuki.player.ui.screens.groupShape
 import com.dre698.yuki.player.yuki
 import kotlinx.coroutines.Dispatchers
@@ -488,7 +487,7 @@ fun SongInfoSheet(
                                         PillButton(
                                             Modifier.fillMaxWidth(), scheme.secondaryContainer, scheme.onSecondaryContainer,
                                             Icons.Rounded.Movie, tr("Watch video"), remember { MutableInteractionSource() },
-                                            { onDismiss(); VideoRequest.song = song },
+                                            { onDismiss(); onPlay(song.copy(isVideo = true)) },
                                         )
                                     }
                                     if (onRemoveFromPlaylist != null) {

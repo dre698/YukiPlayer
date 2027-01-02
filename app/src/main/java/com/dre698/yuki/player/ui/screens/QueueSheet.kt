@@ -411,13 +411,13 @@ internal fun QueueSheet(state: QueueSheetState, onSongInfo: (Song) -> Unit) {
                             if (played.isNotEmpty()) {
                                 item(key = "played-label") { QueueLabel(tr("Played")) }
                                 itemsIndexed(played, key = { _, q -> q.key }) { _, q ->
-                                    QueueRow(q.entry, QueueState.Played, playing, { if (q.entry.song.isVideo) VideoRequest.song = q.entry.song else controller.skipTo(q.entry.window) }, { onSongInfo(q.entry.song) }, Modifier.animateItem())
+                                    QueueRow(q.entry, QueueState.Played, playing, { controller.skipTo(q.entry.window) }, { onSongInfo(q.entry.song) }, Modifier.animateItem())
                                 }
                             }
                             if (cur >= 0) {
                                 item(key = "now-label") { QueueLabel(tr("Now playing")) }
                                 item(key = "now") {
-                                    QueueRow(items[cur].entry, QueueState.Current, playing, { if (items[cur].entry.song.isVideo) VideoRequest.song = items[cur].entry.song else controller.skipTo(items[cur].entry.window) }, { onSongInfo(items[cur].entry.song) }, Modifier.animateItem())
+                                    QueueRow(items[cur].entry, QueueState.Current, playing, { controller.skipTo(items[cur].entry.window) }, { onSongInfo(items[cur].entry.song) }, Modifier.animateItem())
                                 }
                             }
                             if (local.isNotEmpty()) {
@@ -448,7 +448,7 @@ internal fun QueueSheet(state: QueueSheetState, onSongInfo: (Song) -> Unit) {
                                                 scaleY = s
                                             },
                                         ) {
-                                            QueueRow(q.entry, QueueState.Upcoming, playing, { if (q.entry.song.isVideo) VideoRequest.song = q.entry.song else controller.skipTo(q.entry.window) }, { onSongInfo(q.entry.song) }, dragHandle = handle, handleDim = shuffle, lifted = lift)
+                                            QueueRow(q.entry, QueueState.Upcoming, playing, { controller.skipTo(q.entry.window) }, { onSongInfo(q.entry.song) }, dragHandle = handle, handleDim = shuffle, lifted = lift)
                                         }
                                     }
                                 }

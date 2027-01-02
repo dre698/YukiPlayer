@@ -635,7 +635,7 @@ fun FullPlayer(
                     val s = song
                     if (s != null) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hideArt() || lyricsP() > 0.001f) 0f else 1f }) {
-                            ArtCarousel(s, artCorner, artScale, onOpenAlbum = onOpenAlbum)
+                            if (s.isVideo) VideoCover(artCorner) else ArtCarousel(s, artCorner, artScale, onOpenAlbum = onOpenAlbum)
                         }
                     }
                 }

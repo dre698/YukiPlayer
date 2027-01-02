@@ -31,6 +31,9 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.MediaMetadata
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
 import com.dre698.yuki.player.stream.QualityResolver
 import com.dre698.yuki.player.yt.StreamResolver
 import androidx.media3.common.AudioAttributes
@@ -64,6 +67,7 @@ const val SHUFFLE_ORDER_KEY = "order"
 class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
+    private val videoLinks = java.util.concurrent.ConcurrentHashMap<String, StreamResolver.Video>()
     private val equalizer = EqualizerProcessor()
     private val replayGain = ReplayGainProcessor()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -91,6 +95,13 @@ class PlaybackService : MediaLibraryService() {
                     .setUri(Uri.parse(r.url))
                     .setKey(pin.cacheKey)
                     .setHttpRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to r.userAgent))
+                    .build()
+            } else if (spec.uri.scheme == "ytmv") {
+                val id = spec.uri.lastPathSegment ?: throw java.io.IOException("bad ytmv uri")
+                val video = videoLinks.getOrPut(id) { StreamResolver.resolveVideo(id) }
+                spec.buildUpon()
+                    .setUri(Uri.parse(video.videoUrl))
+                    .setHttpRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to video.userAgent))
                     .build()
             } else spec
         }
@@ -122,7 +133,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         val player = ExoPlayer.Builder(this, renderers)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource))
+            .setMediaSourceFactory(VideoSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -204,6 +215,7 @@ class PlaybackService : MediaLibraryService() {
                     retriedId = id
                     videoId?.let { StreamPins.forget(app, it) }
                     StreamResolver.clearCache()
+                    videoLinks.clear()
                     QualityResolver.clearCache()
                     player.prepare()
                     player.play()
@@ -333,6 +345,17 @@ class PlaybackService : MediaLibraryService() {
  * notification and headset keys silently do nothing even though the queue list still shows songs below the
  * current one. This keeps "next" always available: at the end it reshuffles (or restarts the queue) and plays on.
  */
+/** Adds the picture to a music video; its sound still comes through the usual audio stream. */
+private class VideoSourceFactory(private val base: MediaSource.Factory) : MediaSource.Factory by base {
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        val audio = base.createMediaSource(mediaItem)
+        val uri = mediaItem.localConfiguration?.uri
+        if (uri?.scheme != "ytm" || mediaItem.mediaMetadata.mediaType != MediaMetadata.MEDIA_TYPE_VIDEO) return audio
+        val picture = base.createMediaSource(MediaItem.fromUri(uri.buildUpon().scheme("ytmv").build()))
+        return MergingMediaSource(true, true, audio, picture)
+    }
+}
+
 private class WrappingNextPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
 
     /** The volume asked for (sleep timer fade, controllers); the song fade is multiplied on top of it. */

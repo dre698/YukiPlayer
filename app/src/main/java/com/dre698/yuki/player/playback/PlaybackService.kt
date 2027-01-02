@@ -7,6 +7,8 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import android.os.SystemClock
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +36,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.dre698.yuki.player.stream.QualityResolver
 import com.dre698.yuki.player.yt.StreamResolver
 import androidx.media3.common.AudioAttributes
@@ -133,7 +137,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         val player = ExoPlayer.Builder(this, renderers)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(VideoSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)))
+            .setMediaSourceFactory(VideoSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource).setLoadErrorHandlingPolicy(VideoRetryPolicy())))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -171,6 +175,20 @@ class PlaybackService : MediaLibraryService() {
             if (uri == null || !settings.replayGain.flow.value || gainReader.cached(uri) != null) return
             scope.launch(Dispatchers.IO) { gainReader.read(uri) }
         }
+
+        // How long each stretch of buffering lasts, to find where a slow start spends its time.
+        player.addListener(object : Player.Listener {
+            private var since = 0L
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_BUFFERING) {
+                    since = SystemClock.elapsedRealtime()
+                } else if (playbackState == Player.STATE_READY && since != 0L) {
+                    Log.i("YukiTiming", "${player.currentMediaItem?.mediaId} ready after ${SystemClock.elapsedRealtime() - since} ms buffering")
+                    since = 0L
+                }
+            }
+        })
 
         // A stream that cannot be resolved or played should not stall the queue.
         player.addListener(object : Player.Listener {
@@ -361,6 +379,14 @@ class PlaybackService : MediaLibraryService() {
  * notification and headset keys silently do nothing even though the queue list still shows songs below the
  * current one. This keeps "next" always available: at the end it reshuffles (or restarts the queue) and plays on.
  */
+/** A missing picture is asked for once more right away, not three more times with growing waits: the sound is ready. */
+private class VideoRetryPolicy : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        if (loadErrorInfo.exception !is StreamResolver.NoVideo) return super.getRetryDelayMsFor(loadErrorInfo)
+        return if (loadErrorInfo.errorCount > 1) C.TIME_UNSET else 0L
+    }
+}
+
 /** Adds the picture to a music video; its sound still comes through the usual audio stream. */
 private class VideoSourceFactory(private val base: MediaSource.Factory) : MediaSource.Factory by base {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {

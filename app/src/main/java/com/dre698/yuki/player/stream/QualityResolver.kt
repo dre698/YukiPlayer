@@ -70,8 +70,15 @@ object QualityResolver {
         fresh(key)?.let { return remember(videoId, it) }
         synchronized(locks.getOrPut(key) { Any() }) {
             fresh(key)?.let { return remember(videoId, it) }
+            val start = SystemClock.elapsedRealtime()
             val fromAddon = if (quality.asksAddons) fromAddons(app, videoId) else null
+            val addonDone = SystemClock.elapsedRealtime()
             val resolved = fromAddon ?: StreamResolver.resolve(videoId, quality.maxKbps)
+            Log.i(
+                "YukiTiming",
+                "$videoId link (${quality.key}): addons ${addonDone - start} ms (found=${fromAddon != null}), " +
+                    "youtube ${SystemClock.elapsedRealtime() - addonDone} ms",
+            )
             val ttl = if (fromAddon != null || !quality.asksAddons) GOOD_TTL_MS else FALLBACK_TTL_MS
             cache[key] = Entry(resolved, SystemClock.elapsedRealtime(), ttl)
             return remember(videoId, resolved)

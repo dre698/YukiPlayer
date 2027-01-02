@@ -1,5 +1,6 @@
 package com.dre698.yuki.player.yt
 
+import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.NewPipe
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 object StreamResolver {
     private const val TTL_MS = 4L * 3600 * 1000
     private const val TAG = "StreamResolver"
+    private const val TIMING = "YukiTiming"
     /** Set once at startup; lets requests carry the signed-in account so YouTube skips the bot check. */
     @Volatile var auth: YtAuth? = null
 
@@ -88,6 +90,18 @@ object StreamResolver {
     private val cooldown = ConcurrentHashMap<String, Long>()
     private val prefetcher = java.util.concurrent.Executors.newFixedThreadPool(2)
 
+    /** A fresh link can be refused once and accepted on the next request, so ask again before moving on. */
+    private const val PROBE_403 = "probe http 403"
+    private const val PROBE_TRIES = 3
+
+    private fun cooling(key: String) = (cooldown[key] ?: 0L) > System.currentTimeMillis()
+
+    private fun coolDownIfRefused(key: String, why: String) {
+        if (why.contains("LOGIN_REQUIRED") || why.contains("page needs to be reloaded") || why.startsWith("http 4")) {
+            cooldown[key] = System.currentTimeMillis() + COOLDOWN_MS
+        }
+    }
+
     private fun cached(key: String): Resolved? =
         cache[key]?.takeIf { (_, at) -> System.currentTimeMillis() - at < TTL_MS }?.first
 
@@ -118,24 +132,31 @@ object StreamResolver {
         for (c in clients) {
             if (c.useAuth && !loggedIn) continue
             val key = "${c.name}:$loggedIn"
-            if ((cooldown[key] ?: 0L) > System.currentTimeMillis()) {
+            if (cooling(key)) {
                 Log.w(TAG, "${c.name} skipped for $videoId: cooling down")
                 continue
             }
-            lastReason.remove()
-            val result = runCatching { resolveInnerTube(videoId, c, maxKbps, m4aOnly) }
-            val r = result.getOrNull()?.takeIf { probe(it) }
-            if (r != null) {
-                cache[cacheKey] = r to System.currentTimeMillis()
-                return r
+            var attempt = 1
+            while (true) {
+                lastReason.remove()
+                val start = SystemClock.elapsedRealtime()
+                val result = runCatching { resolveInnerTube(videoId, c, maxKbps, m4aOnly) }
+                val fetched = SystemClock.elapsedRealtime()
+                val r = result.getOrNull()?.takeIf { probe(it) }
+                Log.i(TIMING, "$videoId ${c.name}: player ${fetched - start} ms, probe ${SystemClock.elapsedRealtime() - fetched} ms, ok=${r != null}")
+                if (r != null) {
+                    cache[cacheKey] = r to System.currentTimeMillis()
+                    return r
+                }
+                val why = result.exceptionOrNull()?.toString() ?: lastReason.get() ?: "stream rejected (probe)"
+                Log.w(TAG, "${c.name} failed for $videoId (try $attempt): $why")
+                if (why == PROBE_403 && attempt++ < PROBE_TRIES) continue
+                if (result.exceptionOrNull() == null) coolDownIfRefused(key, why)
+                reasons.append(c.name).append(": ").append(why).append("; ")
+                break
             }
-            val why = result.exceptionOrNull()?.toString() ?: lastReason.get() ?: "stream rejected (probe)"
-            Log.w(TAG, "${c.name} failed for $videoId: $why")
-            if (result.exceptionOrNull() == null && (why.contains("LOGIN_REQUIRED") || why.startsWith("http 4"))) {
-                cooldown[key] = System.currentTimeMillis() + COOLDOWN_MS
-            }
-            reasons.append(c.name).append(": ").append(why).append("; ")
         }
+        val newPipeStart = SystemClock.elapsedRealtime()
         try {
             init()
             val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
@@ -155,6 +176,7 @@ object StreamResolver {
                 Log.w(TAG, "NewPipe stream rejected for $videoId: ${lastReason.get()}")
             }
             val r = found ?: throw IOException("stream rejected (probe)")
+            Log.i(TIMING, "$videoId NewPipe: ${SystemClock.elapsedRealtime() - newPipeStart} ms")
             cache[cacheKey] = r to System.currentTimeMillis()
             return r
         } catch (e: Exception) {
@@ -203,6 +225,20 @@ object StreamResolver {
 
     /** Blocks. H.264 up to [videoMaxHeight], which any phone can decode; links are looked up fresh every time. */
     fun resolveVideo(videoId: String): Video {
+        val start = SystemClock.elapsedRealtime()
+        return try {
+            findVideo(videoId)
+        } catch (e: Exception) {
+            throw NoVideo(videoId, e)
+        } finally {
+            Log.i(TIMING, "$videoId video link: ${SystemClock.elapsedRealtime() - start} ms")
+        }
+    }
+
+    /** No usable picture link. The player gives up on it quickly and plays the sound alone. */
+    class NoVideo(videoId: String, cause: Throwable) : IOException("No video stream for $videoId", cause)
+
+    private fun findVideo(videoId: String): Video {
         val loggedIn = auth?.cookie?.isNotEmpty() == true
         fun JSONObject.list(key: String): List<JSONObject> {
             val rows = optJSONArray(key) ?: return emptyList()
@@ -211,11 +247,15 @@ object StreamResolver {
         fun works(url: String, ua: String) = probe(Resolved(url, ua))
         for (c in clients) {
             if (c.useAuth && !loggedIn) continue
+            val key = "${c.name}:$loggedIn"
+            if (cooling(key)) continue
             lastReason.remove()
             val response = runCatching { streamingData(videoId, c) }
             val data = response.getOrNull()
             if (data == null) {
-                Log.w(TAG, "video ${c.name} failed for $videoId: ${response.exceptionOrNull() ?: lastReason.get()}")
+                val why = response.exceptionOrNull()?.toString() ?: lastReason.get() ?: "no streamingData"
+                Log.w(TAG, "video ${c.name} failed for $videoId: $why")
+                if (response.exceptionOrNull() == null) coolDownIfRefused(key, why)
                 continue
             }
             val adaptive = data.list("adaptiveFormats")

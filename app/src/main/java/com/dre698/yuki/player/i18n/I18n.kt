@@ -220,6 +220,8 @@ object I18n {
         "Importing from Spotify" to "Mengimpor dari Spotify",
         "Couldn't reach YouTube Music" to "Gagal terhubung ke YouTube Music",
         "Skip silence" to "Lewati hening",
+        "Send listening history" to "Kirim riwayat putar",
+        "Add the songs you play to your YouTube Music history. Needs sign-in" to "Masukkan lagu yang diputar ke riwayat YouTube Music kamu. Perlu login",
         "Skip non-music parts" to "Lewati bagian non-musik",
         "Skip intros and talk in streamed videos, using SponsorBlock" to "Lewati intro dan obrolan di video yang di-stream, pakai SponsorBlock",
         "Keep playing after close" to "Tetap putar setelah ditutup",

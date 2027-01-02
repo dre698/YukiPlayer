@@ -142,6 +142,9 @@ class AppSettings(context: Context) {
     /** Skips intros and talk in streamed videos, as marked on SponsorBlock. */
     val skipNonMusic = BoolPref(prefs, "skip_non_music", false)
 
+    /** Reports played songs to the signed-in account, so its recommendations follow them. */
+    val sendHistory = BoolPref(prefs, "send_yt_history", false)
+
     /** Adds similar songs from YouTube Music when the queue is about to run out. */
     val autoplayRadio = BoolPref(prefs, "autoplay_radio", true)
 

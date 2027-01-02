@@ -37,6 +37,7 @@ import com.dre698.yuki.player.data.Song
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -153,6 +154,23 @@ class YukiApp : Application() {
                     controller.currentSong.value?.let { history.addListened(it.id, SystemClock.elapsedRealtime() - last) }
                     history.flush()
                 }
+            }
+        }
+
+        // YouTube Music history: a song is reported once it has played for 30 s, or half of a shorter one.
+        scope.launch {
+            controller.currentSong.distinctUntilChangedBy { it?.id }.collectLatest { song ->
+                val videoId = song?.videoId ?: return@collectLatest
+                val needed = if (song.durationMs > 0) minOf(30_000L, song.durationMs / 2) else 30_000L
+                var played = 0L
+                while (played < needed) {
+                    controller.isPlaying.first { it }
+                    delay(1_000)
+                    if (controller.isPlaying.value) played += 1_000
+                }
+                if (!settings.sendHistory.flow.value || !yt.auth.loggedIn.value) return@collectLatest
+                runCatching { yt.addToHistory(videoId) }
+                    .onFailure { android.util.Log.w("YtHistory", "not sent: ${it.message}") }
             }
         }
 

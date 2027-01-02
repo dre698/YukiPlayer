@@ -125,6 +125,34 @@ class YtClient(private val auth: YtAuth) {
         YtTracks(out, skipped.unavailable, skipped.duplicate)
     }
 
+    /** Puts [videoId] in the signed-in account's listening history, the way the web player reports a play. */
+    suspend fun addToHistory(videoId: String): Unit = withContext(Dispatchers.IO) {
+        // The player page expects the day number of its script; yesterday's is always accepted.
+        val day = System.currentTimeMillis() / 86_400_000L - 1
+        val playback = JSONObject().put("contentPlaybackContext", JSONObject().put("signatureTimestamp", day))
+        val url = post("player", JSONObject().put("videoId", videoId).put("playbackContext", playback))
+            .optJSONObject("playbackTracking")?.optJSONObject("videostatsPlaybackUrl")?.optString("baseUrl").orEmpty()
+        // The account cookie only goes to YouTube itself.
+        val host = Uri.parse(url).host.orEmpty()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) throw java.io.IOException("No tracking link")
+        val cpn = (1..16).map { CPN_CHARS.random() }.joinToString("")
+        val c = URL("$url&ver=2&c=WEB_REMIX&cpn=$cpn").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 15_000
+            c.setRequestProperty("User-Agent", ua)
+            c.setRequestProperty("Origin", origin)
+            c.setRequestProperty("X-Origin", origin)
+            c.setRequestProperty("X-Goog-AuthUser", "0")
+            visitorData?.let { c.setRequestProperty("X-Goog-Visitor-Id", it) }
+            c.setRequestProperty("Cookie", auth.cookie)
+            auth.authorization(origin)?.let { c.setRequestProperty("Authorization", it) }
+            if (c.responseCode !in 200..299) throw java.io.IOException("History http ${c.responseCode}")
+        } finally {
+            c.disconnect()
+        }
+    }
+
     // ---- search -------------------------------------------------------------------------
 
     /** First page of a search. [YtFilter.ALL] also carries the promoted top result. */
@@ -668,6 +696,7 @@ class YtClient(private val auth: YtAuth) {
 
     companion object {
         private const val MAX_PAGES = 15
+        private const val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
         private val DURATION = Regex("""\d{1,2}(:\d{2}){1,2}""")
         private const val UNKNOWN_ARTIST = "Unknown artist"
         private val ALBUM_HEADERS = listOf("musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer")

@@ -188,6 +188,11 @@ class YtRepo(context: Context, private val controller: PlayerController) {
         _liked.value = if (liked) _liked.value + videoId else _liked.value - videoId
     }
 
+    suspend fun addToHistory(videoId: String) {
+        check(auth.loggedIn.value) { "Not signed in" }
+        client.addToHistory(videoId)
+    }
+
     suspend fun addToPlaylist(playlistId: String, videoId: String) {
         check(auth.loggedIn.value) { "Not signed in" }
         client.addToPlaylist(playlistId, videoId)

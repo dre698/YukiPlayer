@@ -270,6 +270,7 @@ private val searchIndex = listOf(
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.Radio, "Autoplay similar songs", "Add similar songs from YouTube Music when the queue is about to end"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.FastForward, "Skip silence", "Skip quiet parts at the start, middle and end of songs"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.ContentCut, "Skip non-music parts", "Skip intros and talk in streamed videos, using SponsorBlock"),
+    Hit(SettingsCategory.PLAYBACK, Icons.Rounded.History, "Send listening history", "Add the songs you play to your YouTube Music history. Needs sign-in"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.SwapHoriz, "Fade between songs", "Fade out the end of a song and fade in the next"),
     Hit(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, "Equalizer", "Shape the sound with a seven-band equalizer"),
     Hit(SettingsCategory.STREAMING, Icons.Rounded.Wifi, "Wi-Fi quality", "Streaming quality on Wi-Fi"),
@@ -782,6 +783,7 @@ private fun PlaybackPage(onOpenEqualizer: () -> Unit) {
         SwitchRow(tr("Resume on reconnect"), tr("Play again when headphones or Bluetooth reconnect after pausing on unplug"), settings.resumeOnReconnect, Icons.Rounded.PlayCircle)
         SwitchRow(tr("Skip silence"), tr("Skip quiet parts at the start, middle and end of songs"), settings.skipSilence, Icons.Rounded.FastForward)
         SwitchRow(tr("Skip non-music parts"), tr("Skip intros and talk in streamed videos, using SponsorBlock"), settings.skipNonMusic, Icons.Rounded.ContentCut)
+        SwitchRow(tr("Send listening history"), tr("Add the songs you play to your YouTube Music history. Needs sign-in"), settings.sendHistory, Icons.Rounded.History)
         SwitchRow(tr("Keep playing after close"), tr("Keep music playing when the app is swiped away from recents"), settings.keepPlayingOnClose, Icons.Rounded.PlayCircle)
         ActionRow(
             tr("Battery optimization"),

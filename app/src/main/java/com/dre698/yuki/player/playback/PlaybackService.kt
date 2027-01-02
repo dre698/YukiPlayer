@@ -221,6 +221,22 @@ class PlaybackService : MediaLibraryService() {
                     player.play()
                     return
                 }
+                // A video whose picture fails still has its sound: play that before giving the item up.
+                val item = player.currentMediaItem
+                val uri = item?.localConfiguration?.uri
+                if (videoId != null && item != null && uri != null && item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO &&
+                    videoId !in StreamResolver.videoBroken.value
+                ) {
+                    StreamResolver.videoBroken.value += videoId
+                    val index = player.currentMediaItemIndex
+                    val position = player.currentPosition
+                    val next = uri.buildUpon().appendQueryParameter("audio", "1").build()
+                    player.replaceMediaItem(index, item.buildUpon().setUri(next).build())
+                    player.seekTo(index, position)
+                    player.prepare()
+                    player.play()
+                    return
+                }
                 if (player.hasNextMediaItem()) {
                     player.seekToNextMediaItem()
                     player.prepare()
@@ -351,6 +367,7 @@ private class VideoSourceFactory(private val base: MediaSource.Factory) : MediaS
         val audio = base.createMediaSource(mediaItem)
         val uri = mediaItem.localConfiguration?.uri
         if (uri?.scheme != "ytm" || mediaItem.mediaMetadata.mediaType != MediaMetadata.MEDIA_TYPE_VIDEO) return audio
+        if (uri.lastPathSegment in StreamResolver.videoBroken.value) return audio
         val picture = base.createMediaSource(MediaItem.fromUri(uri.buildUpon().scheme("ytmv").clearQuery().build()))
         return MergingMediaSource(true, true, audio, picture)
     }

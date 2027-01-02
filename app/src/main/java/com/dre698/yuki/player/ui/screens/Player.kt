@@ -635,7 +635,8 @@ fun FullPlayer(
                     val s = song
                     if (s != null) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hideArt() || lyricsP() > 0.001f) 0f else 1f }) {
-                            if (s.isVideo) VideoCover(artCorner) else ArtCarousel(s, artCorner, artScale, onOpenAlbum = onOpenAlbum)
+                            val broken by com.dre698.yuki.player.yt.StreamResolver.videoBroken.collectAsStateWithLifecycle()
+                            if (s.isVideo && s.videoId !in broken) VideoCover(artCorner) else ArtCarousel(s, artCorner, artScale, onOpenAlbum = onOpenAlbum)
                         }
                     }
                 }

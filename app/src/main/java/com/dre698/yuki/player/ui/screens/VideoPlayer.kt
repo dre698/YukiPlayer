@@ -214,7 +214,8 @@ private fun FullscreenVideo(onClose: () -> Unit, onRotate: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
 
     // The queue moved on to a plain song: back to the player page.
-    LaunchedEffect(song) { if (song?.isVideo != true) onClose() }
+    val broken by StreamResolver.videoBroken.collectAsStateWithLifecycle()
+    LaunchedEffect(song, broken) { if (song?.isVideo != true || song?.videoId in broken) onClose() }
     LaunchedEffect(controls, playing, dragging, menu) {
         if (controls && playing && dragging == null && !menu) {
             delay(3_500)

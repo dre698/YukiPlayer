@@ -118,7 +118,10 @@ object StreamResolver {
         for (c in clients) {
             if (c.useAuth && !loggedIn) continue
             val key = "${c.name}:$loggedIn"
-            if ((cooldown[key] ?: 0L) > System.currentTimeMillis()) continue
+            if ((cooldown[key] ?: 0L) > System.currentTimeMillis()) {
+                Log.w(TAG, "${c.name} skipped for $videoId: cooling down")
+                continue
+            }
             lastReason.remove()
             val result = runCatching { resolveInnerTube(videoId, c, maxKbps, m4aOnly) }
             val r = result.getOrNull()?.takeIf { probe(it) }
@@ -189,6 +192,9 @@ object StreamResolver {
     /** A music video's picture and sound; [audioUrl] is null when [videoUrl] carries both. */
     class Video(val videoUrl: String, val audioUrl: String?, val userAgent: String)
 
+    /** Videos whose picture could not be loaded; they play as audio until the app restarts. */
+    val videoBroken = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
     /** Tallest picture to ask for, picked from the video's quality menu. */
     @Volatile var videoMaxHeight = MAX_VIDEO_HEIGHT
 
@@ -205,7 +211,13 @@ object StreamResolver {
         fun works(url: String, ua: String) = probe(Resolved(url, ua))
         for (c in clients) {
             if (c.useAuth && !loggedIn) continue
-            val data = runCatching { streamingData(videoId, c) }.getOrNull() ?: continue
+            lastReason.remove()
+            val response = runCatching { streamingData(videoId, c) }
+            val data = response.getOrNull()
+            if (data == null) {
+                Log.w(TAG, "video ${c.name} failed for $videoId: ${response.exceptionOrNull() ?: lastReason.get()}")
+                continue
+            }
             val adaptive = data.list("adaptiveFormats")
             val pictures = adaptive.filter { it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") }
             val heights = pictures.map { it.optInt("height") }.filter { it > 0 }.distinct().sortedDescending()
@@ -217,6 +229,7 @@ object StreamResolver {
             if (picture != null && sound != null && works(picture, c.ua) && works(sound, c.ua)) return Video(picture, sound, c.ua)
             val both = data.list("formats").maxByOrNull { it.optInt("height") }?.optString("url")
             if (both != null && works(both, c.ua)) return Video(both, null, c.ua)
+            Log.w(TAG, "video ${c.name} failed for $videoId: ${lastReason.get() ?: "no usable format"}")
         }
         init()
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")

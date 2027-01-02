@@ -36,7 +36,7 @@ object StreamResolver {
 
     @Volatile private var ready = false
 
-    internal fun init() {
+    private fun init() {
         if (ready) return
         synchronized(this) {
             if (!ready) {
@@ -187,6 +187,27 @@ object StreamResolver {
 
     private val lastReason = ThreadLocal<String>()
 
+    @Volatile private var visitorId: String? = null
+
+    /** YouTube's anonymous visitor id, read once from the home page; null when that fails, and asked for again. */
+    private fun visitorData(): String? = visitorId ?: synchronized(this) {
+        visitorId ?: runCatching {
+            val c = URL("https://www.youtube.com/").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 8_000
+                c.readTimeout = 10_000
+                c.setRequestProperty("User-Agent", FIREFOX_UA)
+                val page = c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
+                Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(page)?.groupValues?.get(1)
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull().also {
+            visitorId = it
+            Log.i(TIMING, "visitor id found=${it != null}")
+        }
+    }
+
     /**
      * Many resolved URLs (no PO token) pass a tiny range request but are refused with 403 once the player
      * asks the way it really does ("bytes=0-"). Probe the same way so such URLs are rejected here and the
@@ -225,7 +246,6 @@ object StreamResolver {
 
     /** Blocks. H.264 up to [videoMaxHeight], which any phone can decode; links are looked up fresh every time. */
     fun resolveVideo(videoId: String): Video {
-        HlsProbe.run(videoId)
         val start = SystemClock.elapsedRealtime()
         return try {
             findVideo(videoId)
@@ -305,6 +325,10 @@ object StreamResolver {
             .put("hl", "en")
             .put("gl", "US")
         spec.extra(client)
+        // Without a visitor id the app-less clients tend to be answered with "confirm you're not a bot".
+        // The signed-in client already has an identity in its cookie.
+        val visitor = if (spec.useAuth) null else visitorData()
+        visitor?.let { client.put("visitorData", it) }
         val context = JSONObject().put("client", client)
         if (spec.embed) context.put("thirdParty", JSONObject().put("embedUrl", "https://www.youtube.com/"))
         val body = JSONObject()
@@ -322,6 +346,7 @@ object StreamResolver {
             c.setRequestProperty("User-Agent", spec.ua)
             c.setRequestProperty("X-YouTube-Client-Name", spec.id)
             c.setRequestProperty("X-YouTube-Client-Version", spec.version)
+            visitor?.let { c.setRequestProperty("X-Goog-Visitor-Id", it) }
             if (spec.useAuth) {
                 val a = auth
                 if (a != null && a.cookie.isNotEmpty()) {

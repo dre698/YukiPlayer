@@ -11,7 +11,7 @@ enum class YtKind {
 }
 
 /** Where a tap on an album, artist or playlist leads. [id] is a browse id (album, artist) or a playlist id. */
-data class YtRef(val kind: YtKind, val id: String, val title: String, val params: String? = null)
+data class YtRef(val kind: YtKind, val id: String, val title: String, val params: String? = null, val video: Boolean = false)
 
 /** An album, artist or playlist as a search hit. */
 data class YtEntity(val kind: YtKind, val id: String, val title: String, val subtitle: String, val thumb: String?)

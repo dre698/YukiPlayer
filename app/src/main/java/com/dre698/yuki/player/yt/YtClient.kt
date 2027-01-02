@@ -362,7 +362,7 @@ class YtClient(private val auth: YtAuth) {
                     sub.map { it.optString("text").trim() }
                         .filter { it.isNotEmpty() && it != "Song" && it != "Video" && it != "•" }.take(1)
                 }
-            return HomeItem.Track(remoteSong(videoId, title, artists.ifEmpty { listOf("Unknown artist") }, "YouTube Music", 0L, thumb))
+            return HomeItem.Track(remoteSong(videoId, title, artists.ifEmpty { listOf("Unknown artist") }, "YouTube Music", 0L, thumb, isVideo = r.isMusicVideo(videoId)))
         }
         val browse = nav.optJSONObject("browseEndpoint")
         val browseId = browse?.optString("browseId").orEmpty()
@@ -398,6 +398,7 @@ class YtClient(private val auth: YtAuth) {
             out += remoteSong(
                 videoId, title, artists.ifEmpty { listOf("Unknown artist") }, album.ifEmpty { "YouTube Music" },
                 parseDuration(r.runsText("lengthText")), thumb, albumRun?.browseId()?.ifEmpty { null },
+                r.isMusicVideo(videoId),
             )
         }
         return out
@@ -497,7 +498,7 @@ class YtClient(private val auth: YtAuth) {
             val duration = sub.asReversed().map { it.optString("text").trim() }.firstOrNull { DURATION.matches(it) }
                 ?.let(::parseDuration) ?: 0L
             return YtResult.Track(
-                remoteSong(videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) }, album.ifEmpty { "YouTube Music" }, duration, thumb, albumRun?.browseId()?.ifEmpty { null }),
+                remoteSong(videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) }, album.ifEmpty { "YouTube Music" }, duration, thumb, albumRun?.browseId()?.ifEmpty { null }, card.isMusicVideo(videoId)),
             )
         }
         val be = titleNav?.optJSONObject("browseEndpoint") ?: tap?.optJSONObject("browseEndpoint") ?: return null
@@ -554,9 +555,16 @@ class YtClient(private val auth: YtAuth) {
                 videoId, title, artists.ifEmpty { listOf(UNKNOWN_ARTIST) },
                 album.ifEmpty { defaults?.album ?: "YouTube Music" }, duration, thumb,
                 albumRun?.browseId()?.ifEmpty { null },
+                r.isMusicVideo(videoId),
             )
         }
     }
+
+    /** True for official and user-uploaded videos; album tracks are typed ATV. */
+    private fun JSONObject.isMusicVideo(videoId: String): Boolean =
+        findAll("watchEndpoint").filter { it.optString("videoId") == videoId }
+            .flatMap { it.findAll("watchEndpointMusicConfig") }
+            .any { it.optString("musicVideoType").let { t -> t == "MUSIC_VIDEO_TYPE_OMV" || t == "MUSIC_VIDEO_TYPE_UGC" } }
 
     private fun JSONArray?.columnRuns(i: Int, fixed: Boolean = false): List<JSONObject> {
         val col = this?.optJSONObject(i)?.optJSONObject(

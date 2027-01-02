@@ -16,7 +16,7 @@ fun ytId(videoId: String): Long {
     return -(v + 1)
 }
 
-fun remoteSong(videoId: String, title: String, artists: List<String>, album: String, durationMs: Long, artUrl: String?, albumBrowseId: String? = null) = Song(
+fun remoteSong(videoId: String, title: String, artists: List<String>, album: String, durationMs: Long, artUrl: String?, albumBrowseId: String? = null, isVideo: Boolean = false) = Song(
     id = ytId(videoId),
     title = title,
     artist = artists.joinToString(", "),
@@ -30,6 +30,7 @@ fun remoteSong(videoId: String, title: String, artists: List<String>, album: Str
     artUrl = artUrl,
     videoId = videoId,
     albumBrowseId = albumBrowseId,
+    isVideo = isVideo,
 )
 
 /** False when the album is only the "YouTube Music" placeholder of a song listed without one. */
@@ -55,6 +56,7 @@ class RemoteStore(context: Context) {
                     o.getString("v"), o.getString("t"), List(a.length()) { a.getString(it) },
                     o.optString("al"), o.optLong("d"), o.optString("u").ifEmpty { null },
                     o.optString("ab").ifEmpty { null },
+                    o.optBoolean("mv"),
                 )
                 songs[s.id] = s
             }
@@ -78,6 +80,7 @@ class RemoteStore(context: Context) {
                 album = if (keepAlbum) old.album else s.album,
                 artUrl = if (keepAlbum) old.artUrl else s.artUrl,
                 albumBrowseId = s.albumBrowseId ?: old?.albumBrowseId,
+                isVideo = s.isVideo || old?.isVideo == true,
                 durationMs = if (s.durationMs > 0) s.durationMs else old?.durationMs ?: 0L,
             )
         }
@@ -90,6 +93,7 @@ class RemoteStore(context: Context) {
                     JSONObject().put("v", s.videoId).put("t", s.title).put("artists", JSONArray(s.artists))
                         .put("al", s.album).put("d", s.durationMs).put("u", s.artUrl ?: "")
                         .put("ab", s.albumBrowseId ?: "")
+                        .put("mv", s.isVideo)
                 )
             }
             file.writeText(arr.toString())

@@ -28,6 +28,8 @@ data class Song(
     val genre: String = "",
     /** Album artist tag (Android 11 and up); blank when the file has none. */
     val albumArtist: String = "",
+    /** A YouTube music video: tapping it opens the video player. */
+    val isVideo: Boolean = false,
 )
 
 /** The artist shown for an album: its album artist tag when asked for and present, else the artist of its first song. */

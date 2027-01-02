@@ -186,7 +186,7 @@ fun YtArtistScreen(
                     when {
                         section.items.all { it is HomeItem.Collection && it.kind == YtKind.ALBUM } ->
                             YtRef(YtKind.RELEASES, more.browseId, title, more.params)
-                        videos && more.browseId.startsWith("VL") -> YtRef(YtKind.PLAYLIST, more.browseId.removePrefix("VL"), title)
+                        videos && more.browseId.startsWith("VL") -> YtRef(YtKind.PLAYLIST, more.browseId.removePrefix("VL"), title, video = true)
                         else -> null
                     }
                 }

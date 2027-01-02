@@ -76,6 +76,7 @@ import com.dre698.yuki.player.ui.screens.YtAlbumScreen
 import com.dre698.yuki.player.ui.screens.YtArtistScreen
 import com.dre698.yuki.player.ui.screens.YtPlaylistScreen
 import com.dre698.yuki.player.ui.screens.VideoPlayerHost
+import com.dre698.yuki.player.ui.screens.VideoRequest
 import com.dre698.yuki.player.ui.screens.YtReleasesScreen
 import com.dre698.yuki.player.yt.YtKind
 import com.dre698.yuki.player.yt.YtRef
@@ -198,7 +199,7 @@ private sealed interface Detail {
     data object StreamingSources : Detail
     data object DeviceCapabilities : Detail
     /** The YouTube pages remember the page they were opened from, so back from an album returns to its artist. */
-    data class OfYt(val id: String, val title: String, val from: Detail? = null) : Detail
+    data class OfYt(val id: String, val title: String, val from: Detail? = null, val video: Boolean = false) : Detail
     data class OfYtAlbum(val id: String, val title: String, val from: Detail? = null) : Detail
     data class OfYtArtist(val id: String, val name: String, val from: Detail? = null) : Detail
     data class OfYtReleases(val id: String, val params: String?, val title: String, val from: Detail? = null) : Detail
@@ -509,14 +510,17 @@ private fun MainContent() {
         detail = when (ref.kind) {
             YtKind.ALBUM -> Detail.OfYtAlbum(ref.id, ref.title, from)
             YtKind.ARTIST -> Detail.OfYtArtist(ref.id, ref.title, from)
-            YtKind.PLAYLIST -> Detail.OfYt(ref.id, ref.title, from)
+            YtKind.PLAYLIST -> Detail.OfYt(ref.id, ref.title, from, ref.video)
             YtKind.RELEASES -> Detail.OfYtReleases(ref.id, ref.params, ref.title, from)
         }
     }
 
     val actions = remember(app) {
         LibraryActions(
-            onPlay = { list, i -> app.controller.play(list, i) },
+            onPlay = { list, i ->
+                val song = list.getOrNull(i)
+                if (song?.isVideo == true) VideoRequest.song = song else app.controller.play(list, i)
+            },
             onShuffle = { list -> app.controller.playShuffled(list) },
             onPlayNext = { app.controller.playNext(it) },
             onEnqueue = { app.controller.enqueue(it) },
@@ -639,7 +643,7 @@ private fun MainContent() {
                         onBack = { detail = null },
                     )
                 }
-                d is Detail.OfYt -> YtPlaylistScreen(d.id, d.title, current?.id, playing, actions, bottomPadding) { detail = d.from }
+                d is Detail.OfYt -> YtPlaylistScreen(d.id, d.title, current?.id, playing, actions, bottomPadding, d.video) { detail = d.from }
                 d is Detail.OfYtAlbum -> YtAlbumScreen(d.id, d.title, current?.id, playing, actions, bottomPadding, { openYt(it) }) { detail = d.from }
                 d is Detail.OfYtArtist -> YtArtistScreen(d.id, d.name, current?.id, playing, actions, bottomPadding, { openYt(it) }) { detail = d.from }
                 d is Detail.OfYtReleases -> YtReleasesScreen(d.id, d.params, d.title, bottomPadding, { openYt(it) }) { detail = d.from }
@@ -966,7 +970,7 @@ private fun MainContent() {
             song = song,
             onDismiss = { infoTarget = null },
             onEditTags = { infoTarget = null; tagTarget = it },
-            onPlay = { app.controller.play(listOf(it), 0) },
+            onPlay = { if (it.isVideo) VideoRequest.song = it else app.controller.play(listOf(it), 0) },
             onPlayNext = { actions.onPlayNext(it) },
             onEnqueue = { actions.onEnqueue(it) },
             onAddToPlaylist = { addTarget = it },
